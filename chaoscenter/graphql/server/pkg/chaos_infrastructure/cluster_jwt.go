@@ -36,7 +36,7 @@ func InfraValidateJWT(token string) (string, error) {
 		}
 		config, err := authConfig.NewAuthConfigOperator(mongodb.Operator).GetAuthConfig(context.Background())
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		return []byte(config.Value), nil
 	})
@@ -50,9 +50,14 @@ func InfraValidateJWT(token string) (string, error) {
 	}
 
 	claims, ok := tkn.Claims.(jwt.MapClaims)
-	if ok {
-		return claims["chaos_infra_id"].(string), nil
+	if !ok {
+		return "", errors.New("invalid Token")
 	}
 
-	return "", errors.New("invalid Token")
+	infraID, ok := claims["chaos_infra_id"].(string)
+	if !ok || infraID == "" {
+		return "", errors.New("invalid chaos_infra_id claim in token")
+	}
+
+	return infraID, nil
 }
