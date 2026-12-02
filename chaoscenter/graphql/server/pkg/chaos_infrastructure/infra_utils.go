@@ -46,7 +46,7 @@ func GetK8sInfraYaml(host string, infra dbChaosInfra.ChaosInfra) ([]byte, error)
 	} else if infra.InfraScope == NamespaceScope {
 		respData, err = ManifestParser(infra, "manifests/namespace", &config)
 	} else {
-		log.Error("INFRA_SCOPE env is empty!")
+		return nil, fmt.Errorf("invalid infra scope %q: expected %q or %q", infra.InfraScope, ClusterScope, NamespaceScope)
 	}
 	if err != nil {
 		return nil, err
@@ -124,24 +124,32 @@ func ManifestParser(infra dbChaosInfra.ChaosInfra, rootPath string, config *Subs
 
 	var nodeSelector string
 	if infra.NodeSelector != nil {
-		selector := strings.Split(*infra.NodeSelector, ",")
 		selectorList := make(map[string]string)
-		for _, el := range selector {
-			kv := strings.Split(el, "=")
-			selectorList[kv[0]] = kv[1]
+		for _, el := range strings.Split(*infra.NodeSelector, ",") {
+			el = strings.TrimSpace(el)
+			if el == "" {
+				continue
+			}
+			kv := strings.SplitN(el, "=", 2)
+			if len(kv) != 2 || strings.TrimSpace(kv[0]) == "" {
+				return nil, fmt.Errorf("invalid nodeSelector entry %q: expected key=value format", el)
+			}
+			selectorList[strings.TrimSpace(kv[0])] = strings.TrimSpace(kv[1])
 		}
 
-		byt, err := yaml.Marshal(
-			struct {
-				NodeSelector map[string]string `yaml:"nodeSelector" json:"nodeSelector"`
-			}{
-				NodeSelector: selectorList,
-			})
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal the node selector %v", err)
-		}
+		if len(selectorList) > 0 {
+			byt, err := yaml.Marshal(
+				struct {
+					NodeSelector map[string]string `yaml:"nodeSelector" json:"nodeSelector"`
+				}{
+					NodeSelector: selectorList,
+				})
+			if err != nil {
+				return nil, fmt.Errorf("failed to marshal the node selector %v", err)
+			}
 
-		nodeSelector = string(utils.AddRootIndent(byt, 6))
+			nodeSelector = string(utils.AddRootIndent(byt, 6))
+		}
 	}
 
 	var tolerations string
@@ -204,6 +212,10 @@ func ManifestParser(infra dbChaosInfra.ChaosInfra, rootPath string, config *Subs
 
 // SendRequestToSubscriber sends events from the graphQL server to the subscribers listening for the requests
 func SendRequestToSubscriber(subscriberRequest SubscriberRequests, r store.StateData) {
+	if r.Mutex == nil || r.ConnectedInfra == nil {
+		return
+	}
+
 	newAction := &model.InfraActionResponse{
 		ProjectID: subscriberRequest.ProjectID,
 		Action: &model.ActionPayload{
@@ -216,14 +228,18 @@ func SendRequestToSubscriber(subscriberRequest SubscriberRequests, r store.State
 	}
 
 	r.Mutex.Lock()
-	if observer, ok := r.ConnectedInfra[subscriberRequest.InfraID]; ok {
+	defer r.Mutex.Unlock()
+	if observer, ok := r.ConnectedInfra[subscriberRequest.InfraID]; ok && observer != nil {
 		observer <- newAction
 	}
-	r.Mutex.Unlock()
 }
 
 // SendExperimentToSubscriber sends the workflow to the subscriber to be handled
 func SendExperimentToSubscriber(projectID string, workflow *model.ChaosExperimentRequest, username *string, externalData *string, reqType string, r *store.StateData) {
+	if workflow == nil || r == nil {
+		log.Error("workflow request or state store is nil")
+		return
+	}
 
 	var workflowObj unstructured.Unstructured
 	err := yaml.Unmarshal([]byte(workflow.ExperimentManifest), &workflowObj)
