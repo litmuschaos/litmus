@@ -61,19 +61,21 @@ func GitUserFromContext(ctx context.Context) GitUser {
 	if ctx == nil {
 		return defaultUser
 	}
-	userClaims := ctx.Value(authorization.UserClaim)
-	if userClaims == nil {
+	claims, ok := ctx.Value(authorization.UserClaim).(jwt.MapClaims)
+	if !ok || claims == nil {
 		return defaultUser
 	}
-	if _, ok := userClaims.(jwt.MapClaims)["email"]; !ok {
-		return GitUser{
-			username: userClaims.(jwt.MapClaims)["username"].(string) + "@litmus-chaos",
-			email:    userClaims.(jwt.MapClaims)["username"].(string) + "@litmus-chaos",
-		}
+	username, ok := claims["username"].(string)
+	if !ok || username == "" {
+		return defaultUser
+	}
+	email, ok := claims["email"].(string)
+	if !ok || email == "" {
+		email = username + "@litmus-chaos"
 	}
 	return GitUser{
-		username: userClaims.(jwt.MapClaims)["username"].(string) + "@litmus-chaos",
-		email:    userClaims.(jwt.MapClaims)["email"].(string),
+		username: username + "@litmus-chaos",
+		email:    email,
 	}
 }
 
@@ -185,18 +187,27 @@ func (c GitConfig) getAuthMethod() (transport.AuthMethod, error) {
 	switch c.AuthType {
 
 	case model.AuthTypeToken:
+		if c.Token == nil {
+			return nil, errors.New("gitops token is nil")
+		}
 		return &http.BasicAuth{
 			Username: utils.Config.GitUsername, // must be a non-empty string or 'x-token-auth' for Bitbucket
 			Password: *c.Token,
 		}, nil
 
 	case model.AuthTypeBasic:
+		if c.UserName == nil || c.Password == nil {
+			return nil, errors.New("gitops basic auth username or password is nil")
+		}
 		return &http.BasicAuth{
 			Username: *c.UserName,
 			Password: *c.Password,
 		}, nil
 
 	case model.AuthTypeSSH:
+		if c.SSHPrivateKey == nil {
+			return nil, errors.New("gitops SSH private key is nil")
+		}
 		publicKey, err := ssh.NewPublicKeys("git", []byte(*c.SSHPrivateKey), "")
 		if err != nil {
 			return nil, err
@@ -268,8 +279,8 @@ func (c GitConfig) GitHardReset() error {
 	if err != nil {
 		return err
 	}
-	if workTree.Reset(&git.ResetOptions{Mode: git.HardReset}) != nil {
-		return fmt.Errorf("error in executing Reset: %s", err)
+	if err = workTree.Reset(&git.ResetOptions{Mode: git.HardReset}); err != nil {
+		return fmt.Errorf("error in executing Reset: %w", err)
 	}
 	return nil
 }
@@ -407,6 +418,7 @@ func (c GitConfig) GetChanges() (string, map[string]int, error) {
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to get commit iterator: %w", err)
 	}
+	defer commitIter.Close()
 
 	for {
 		commit, err := commitIter.Next()
@@ -490,6 +502,7 @@ func (c GitConfig) GetLatestCommitHash() (string, error) {
 	if err != nil {
 		return "", errors.New("failed to get latest commit hash :" + err.Error())
 	}
+	defer commitIter.Close()
 	commit, err := commitIter.Next()
 
 	if err != nil {
