@@ -63,6 +63,10 @@ readOnlyRootFilesystem: false
 requiredDropCapabilities: null
 runAsUser:
   type: RunAsAny
+# Permit the seccomp profiles requested by fault-injection pods.
+# Restrict this list to the profiles required in your cluster.
+seccompProfiles:
+- '*'
 seLinuxContext:
   type: MustRunAs
 supplementalGroups:
@@ -82,6 +86,8 @@ volumes:
 # To authenticate with different cloud providers
 - secret
 ```
+
+If a fault pod is rejected with `unable to validate against any security context constraint` followed by `seccomp may not be set`, ask the cluster administrator to check that the SCC used by the experiment service account includes the required `seccompProfiles`. The example above permits every profile; replace `'*'` with the specific profiles required by your fault pods where possible.
 
 Install the SCC
 
