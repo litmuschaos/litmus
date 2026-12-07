@@ -91,7 +91,7 @@ export default function ChaosStudioEditController(): React.ReactElement {
         })
         .then(() => setShowStudio(oldState => oldState + 1));
       experimentHandler
-        ?.updateExperimentManifest(experimentID, parse(experimentData.experimentManifest))
+        ?.updateExperimentManifest(experimentID, parse(experimentData.experimentManifest), false)
         .then(() => setShowStudio(oldState => oldState + 1));
     }
 

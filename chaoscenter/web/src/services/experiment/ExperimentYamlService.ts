@@ -1,4 +1,4 @@
-import { merge } from 'lodash-es';
+import { isEqual, merge, omit } from 'lodash-es';
 import {
   ChaosObjectStoreNameMap,
   ChaosIDB,
@@ -100,6 +100,26 @@ export abstract class ExperimentYamlService extends ChaosIDB {
 
       await store.put(experiment, key);
       await tx.done;
+    } catch (_) {
+      this.handleIDBFailure();
+    }
+  }
+
+  async markExperimentSaved(
+    key: ChaosObjectStoresPrimaryKeys['experiments'],
+    savedExperiment: Experiment
+  ): Promise<Experiment | undefined> {
+    try {
+      const tx = (await this.db).transaction(ChaosObjectStoreNameMap.EXPERIMENTS, 'readwrite');
+      const store = tx.objectStore(ChaosObjectStoreNameMap.EXPERIMENTS);
+      const experiment = await store.get(key);
+      if (!experiment) return;
+
+      // Edits made while the save request was in flight still need to be saved.
+      experiment.unsavedChanges = !isEqual(omit(experiment, 'unsavedChanges'), omit(savedExperiment, 'unsavedChanges'));
+      await store.put(experiment, key);
+      await tx.done;
+      return experiment;
     } catch (_) {
       this.handleIDBFailure();
     }
