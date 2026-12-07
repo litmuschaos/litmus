@@ -61,19 +61,21 @@ export default function StudioOverviewView({
     });
   }, [experimentHandler, experimentKey]);
 
+  const initialValues: ExperimentMetadata = {
+    name: currentExperiment?.name ?? '',
+    description: currentExperiment?.description ?? '',
+    tags: currentExperiment?.tags ?? [],
+    chaosInfrastructure: {
+      id: currentExperiment?.chaosInfrastructure?.id ?? '',
+      namespace: currentExperiment?.chaosInfrastructure?.namespace,
+      environmentID: currentExperiment?.chaosInfrastructure?.environmentID
+    }
+  };
+
   return (
     <Container padding="large" background={Color.PRIMARY_BG} className={css.mainContainer}>
       <Formik<ExperimentMetadata>
-        initialValues={{
-          name: currentExperiment?.name ?? '',
-          description: currentExperiment?.description ?? '',
-          tags: currentExperiment?.tags ?? [],
-          chaosInfrastructure: {
-            id: currentExperiment?.chaosInfrastructure?.id ?? '',
-            namespace: currentExperiment?.chaosInfrastructure?.namespace,
-            environmentID: currentExperiment?.chaosInfrastructure?.environmentID
-          }
-        }}
+        initialValues={initialValues}
         validationSchema={Yup.object().shape({
           name: Yup.string()
             .trim()
@@ -87,21 +89,21 @@ export default function StudioOverviewView({
           })
         })}
         onSubmit={values => {
-          values.imageRegistry = imageRegistry;
-
-          if (values.chaosInfrastructure.namespace === undefined) {
-            delete values.chaosInfrastructure.namespace;
-          }
-          if (!isEqual(values, currentExperiment)) {
-            values.unsavedChanges = true;
-            experimentHandler?.updateExperimentDetails(experimentKey, values).then(() => {
-              updateSearchParams({
-                tab: StudioTabs.BUILDER,
-                unsavedChanges: 'true',
-                experimentName: values.name,
-                infrastructureType: InfrastructureType.KUBERNETES
+          if (!isEqual(values, initialValues)) {
+            experimentHandler
+              ?.updateExperimentDetails(experimentKey, {
+                ...values,
+                imageRegistry,
+                unsavedChanges: true
+              })
+              .then(() => {
+                updateSearchParams({
+                  tab: StudioTabs.BUILDER,
+                  unsavedChanges: 'true',
+                  experimentName: values.name,
+                  infrastructureType: InfrastructureType.KUBERNETES
+                });
               });
-            });
           } else {
             updateSearchParams({ tab: StudioTabs.BUILDER, infrastructureType: InfrastructureType.KUBERNETES });
           }

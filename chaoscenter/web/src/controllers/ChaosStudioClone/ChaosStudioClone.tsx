@@ -64,7 +64,7 @@ export default function ChaosStudioCloneController(): React.ReactElement {
       const parsedManifest = parse(experimentData.experimentManifest) as ExperimentManifest;
       parsedManifest.metadata.name = clonedExperimentName;
       experimentHandler
-        ?.updateExperimentManifest(experimentID, parsedManifest)
+        ?.updateExperimentManifest(experimentID, parsedManifest, true)
         .then(() => setShowStudio(oldState => oldState + 1));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

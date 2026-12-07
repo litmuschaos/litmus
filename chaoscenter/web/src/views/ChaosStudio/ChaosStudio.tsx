@@ -18,7 +18,7 @@ import {
 import type { FormikProps } from 'formik';
 import React from 'react';
 import { useHistory, useParams } from 'react-router-dom';
-import { isEmpty } from 'lodash-es';
+import { cloneDeep, isEmpty } from 'lodash-es';
 import { Icon } from '@harnessio/icons';
 import type {
   RunChaosExperimentRequest,
@@ -152,7 +152,7 @@ export default function ChaosStudioView({
     // This step modifies the chaos engine hence only required for Kubernetes experiment
     if (infrastructureType === InfrastructureType.KUBERNETES) {
       yaml = (experimentHandler as KubernetesYamlService)?.postProcessExperimentManifest(
-        experiment.manifest as KubernetesExperimentManifest
+        cloneDeep(experiment.manifest) as KubernetesExperimentManifest
       );
 
       /**
@@ -195,8 +195,9 @@ export default function ChaosStudioView({
           manifest: JSON.stringify(yaml)
         }
       },
-      onCompleted: () => {
-        setSafeToNavigate(true);
+      onCompleted: async () => {
+        const savedExperiment = await experimentHandler?.markExperimentSaved(experimentKey, experiment);
+        setSafeToNavigate(savedExperiment?.unsavedChanges === false);
         showSuccess(getString('expSaved'));
         if (mode === StudioMode.CLONE)
           history.push({
