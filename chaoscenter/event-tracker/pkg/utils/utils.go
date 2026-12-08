@@ -81,6 +81,17 @@ func cases(key string, value string, operator string) bool {
 	return false
 }
 
+func evaluateConditionValue(condition litmuschaosv1.Condition, newDataResult interface{}) bool {
+	if condition.Operator == "Change" {
+		return true
+	}
+	if condition.Value == nil {
+		logrus.Errorf("condition %q with operator %q has nil value", condition.Key, condition.Operator)
+		return false
+	}
+	return cases(fmt.Sprintf("%v", newDataResult), *condition.Value, condition.Operator)
+}
+
 func conditionChecker(etp litmuschaosv1.EventTrackerPolicy, newData interface{}, oldData interface{}) bool {
 	finalResult := false
 	if etp.Spec.ConditionType == "and" {
@@ -98,17 +109,11 @@ func conditionChecker(etp litmuschaosv1.EventTrackerPolicy, newData interface{},
 			}
 
 			if newDataResult != oldDataResult {
-				if condition.Operator == "Change" {
-					finalResult = true
-				} else {
-					str := fmt.Sprintf("%v", newDataResult)
-					if val := cases(str, *condition.Value, condition.Operator); !val {
-						finalResult = val
-						break
-					} else if val {
-						finalResult = true
-					}
+				if !evaluateConditionValue(condition, newDataResult) {
+					finalResult = false
+					break
 				}
+				finalResult = true
 			}
 		}
 	} else if etp.Spec.ConditionType == "or" {
@@ -116,22 +121,18 @@ func conditionChecker(etp litmuschaosv1.EventTrackerPolicy, newData interface{},
 			newDataResult, err := jmespath.Search(condition.Key, newData)
 			if err != nil {
 				logrus.Error(err)
+				continue
 			}
 
 			oldDataResult, err := jmespath.Search(condition.Key, oldData)
 			if err != nil {
 				logrus.Error(err)
-				return false
+				continue
 			}
 
 			if newDataResult != oldDataResult {
-				if condition.Operator == "Change" {
+				if evaluateConditionValue(condition, newDataResult) {
 					finalResult = true
-				} else {
-					str := fmt.Sprintf("%v", newDataResult)
-					if val := cases(str, *condition.Value, condition.Operator); val {
-						finalResult = val
-					}
 				}
 			}
 		}
