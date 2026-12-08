@@ -37,6 +37,12 @@ func TestCreatorRole(t *testing.T) {
 
 		assert.Equal(t, "", creatorRole(client, "user-id"))
 	})
+
+	t.Run("returns an empty role when no user and no error are returned", func(t *testing.T) {
+		client := &fakeAuthClient{}
+
+		assert.Equal(t, "", creatorRole(client, "user-id"))
+	})
 }
 
 func TestProjectInitializer_Success(t *testing.T) {
