@@ -90,3 +90,42 @@ func TestConditionChecker_NumericGreaterThan(t *testing.T) {
 		})
 	}
 }
+
+func TestConditionChecker_NilValueAndOrSearchErrors(t *testing.T) {
+	oldData := deploymentAsData(t, 3)
+	newData := deploymentAsData(t, 10)
+	threshold := "5"
+
+	for _, conditionType := range []string{"and", "or"} {
+		t.Run("nil condition value does not panic for "+conditionType, func(t *testing.T) {
+			policy := litmuschaosv1.EventTrackerPolicy{
+				Spec: litmuschaosv1.EventTrackerPolicySpec{
+					ConditionType: conditionType,
+					Conditions: []litmuschaosv1.Condition{
+						{Key: "spec.replicas", Value: nil, Operator: "EqualTo"},
+					},
+				},
+			}
+
+			if conditionChecker(policy, newData, oldData) {
+				t.Errorf("expected %q policy with nil Value to return false", conditionType)
+			}
+		})
+	}
+
+	t.Run("or policy continues past invalid jmespath condition", func(t *testing.T) {
+		policy := litmuschaosv1.EventTrackerPolicy{
+			Spec: litmuschaosv1.EventTrackerPolicySpec{
+				ConditionType: "or",
+				Conditions: []litmuschaosv1.Condition{
+					{Key: "spec.replicas", Value: &threshold, Operator: "GreaterThan"},
+					{Key: "invalid..jmespath[", Value: &threshold, Operator: "EqualTo"},
+				},
+			},
+		}
+
+		if !conditionChecker(policy, newData, oldData) {
+			t.Errorf("expected 'or' policy to remain true when a subsequent condition has a jmespath error")
+		}
+	})
+}
