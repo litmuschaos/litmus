@@ -30,7 +30,6 @@ spec:
               name: config-volume
             - mountPath: /etc/prometheus-rules
               name: alertrules-volume
-      serviceAccount: prometheus
       serviceAccountName: prometheus
       volumes:
         - configMap:
