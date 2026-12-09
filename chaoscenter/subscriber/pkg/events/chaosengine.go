@@ -202,7 +202,14 @@ func (ev *subscriberEvents) StopChaosEngineState(namespace string, workflowRunID
 func (ev *subscriberEvents) StopWorkflow(wfName string, namespace string) error {
 
 	conf, err := ev.subscriberK8s.GetKubeConfig()
-	wfClient := wfclientset.NewForConfigOrDie(conf).ArgoprojV1alpha1().Workflows(namespace)
+	if err != nil {
+		return fmt.Errorf("error in getting kube config: %w", err)
+	}
+	wfClientset, err := wfclientset.NewForConfig(conf)
+	if err != nil {
+		return fmt.Errorf("error in getting workflow clientset: %w", err)
+	}
+	wfClient := wfClientset.ArgoprojV1alpha1().Workflows(namespace)
 	patch := []byte(`{"spec":{"shutdown":"Stop"}}`)
 	wf, err := wfClient.Patch(context.TODO(), wfName, mergeType.MergePatchType, patch, v1.PatchOptions{})
 	if err != nil {
