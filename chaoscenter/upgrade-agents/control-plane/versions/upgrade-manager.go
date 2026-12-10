@@ -230,13 +230,18 @@ func (m *UpgradeManager) Run() error {
 			if err := versionMap[v].VersionManager.Run(); err != nil {
 				return fmt.Errorf("failed to upgrade to version %v, error : %w", v, err)
 			}
-			database.UpdateVersion(m.DBClient, v)
+			if err := database.UpdateVersion(m.DBClient, v); err != nil {
+				return fmt.Errorf("failed to record intermediate version %v, error : %w", v, err)
+			}
 			log.WithFields(log.Fields{
 				"version": v,
 			}).Info("Version upgraded to an intermediate version")
 		}
 	}
-	database.UpdateVersion(m.DBClient, upgradePath[len(upgradePath)-1])
+	finalVersion := upgradePath[len(upgradePath)-1]
+	if err := database.UpdateVersion(m.DBClient, finalVersion); err != nil {
+		return fmt.Errorf("failed to record version %v, error : %w", finalVersion, err)
+	}
 	log.WithFields(log.Fields{
 		"version": m.TargetVersion.getVersion(),
 	}).Info("Version upgrade successful")
