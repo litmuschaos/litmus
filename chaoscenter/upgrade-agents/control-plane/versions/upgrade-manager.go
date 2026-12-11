@@ -206,19 +206,25 @@ func linearSearchArray(version string, versionMapArray []string) int {
 }
 
 // traceUpgradePath traces the upgrade path between the two versions by taking in them and the map
-func traceUpgradePath(previousVersion Version, targetVersion Version, getVersionMap map[string]UpgradeExecutor) []string {
+func traceUpgradePath(previousVersion Version, targetVersion Version, getVersionMap map[string]UpgradeExecutor) ([]string, error) {
 	versionStringMap := parseVersionMap(getVersionMap, previousVersion.getVersion(), targetVersion.getVersion())
 
 	startIndex := linearSearchArray(previousVersion.getVersion(), versionStringMap)
 	endIndex := linearSearchArray(targetVersion.getVersion(), versionStringMap)
-	return versionStringMap[startIndex+1 : endIndex+1]
+	if endIndex <= startIndex {
+		return nil, fmt.Errorf("no upgrade path from %v to %v, the target version is not ahead of the current version", previousVersion.getVersion(), targetVersion.getVersion())
+	}
+	return versionStringMap[startIndex+1 : endIndex+1], nil
 }
 
 // Run executes all the steps required in the upgrade path from PreviousVersion to TargetVersion
 func (m *UpgradeManager) Run() error {
 	versionMap := m.getVersionMap()
 
-	upgradePath := traceUpgradePath(*m.PreviousVersion, *m.TargetVersion, versionMap)
+	upgradePath, err := traceUpgradePath(*m.PreviousVersion, *m.TargetVersion, versionMap)
+	if err != nil {
+		return err
+	}
 	log.WithFields(log.Fields{
 		"upgradePath": upgradePath,
 	}).Info("Sequential upgrade path to be followed")
