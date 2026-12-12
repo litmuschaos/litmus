@@ -249,6 +249,8 @@ spec:
               value: "k8sapi"
             - name: DEFAULT_HUB_BRANCH_NAME
               value: "master"
+            - name: DISABLE_DEFAULT_CHAOSHUB
+              value: "false"
             - name: LITMUS_AUTH_GRPC_ENDPOINT
               value: "litmusportal-auth-server-service"
             - name: LITMUS_AUTH_GRPC_PORT

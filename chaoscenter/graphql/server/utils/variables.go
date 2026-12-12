@@ -40,6 +40,7 @@ type Configuration struct {
 	DefaultHubUserName          string   `split_words:"true"`
 	DefaultHubPassword          string   `split_words:"true"`
 	DefaultHubSshPrivateKey     string   `split_words:"true"`
+	DisableDefaultChaosHub      bool     `envconfig:"DISABLE_DEFAULT_CHAOSHUB" default:"false"`
 	CustomChaosHubPath          string   `split_words:"true" default:"/tmp/"`
 	DefaultChaosHubPath         string   `split_words:"true" default:"/tmp/default/"`
 	EnableGQLIntrospection      string   `split_words:"true" default:"false"`
