@@ -29,6 +29,11 @@ const (
 	DefaultHubSyncTimeInterval = 6 * time.Hour
 )
 
+// isDefaultHubEnabled reports whether the built-in default ChaosHub is enabled.
+func isDefaultHubEnabled() bool {
+	return !utils.Config.DisableDefaultChaosHub
+}
+
 type Service interface {
 	AddChaosHub(ctx context.Context, chaosHub model.CreateChaosHubRequest, projectID string) (*model.ChaosHub, error)
 	AddRemoteChaosHub(ctx context.Context, chaosHub model.CreateRemoteChaosHub, projectID string) (*model.ChaosHub, error)
@@ -607,7 +612,9 @@ func (c *chaosHubService) ListChaosHubs(ctx context.Context, projectID string, r
 	var (
 		hubDetails []*model.ChaosHubStatus
 	)
-	allHubs = append([]dbSchemaChaosHub.ChaosHub{updatedDefaultHub}, allHubs...)
+	if isDefaultHubEnabled() {
+		allHubs = append([]dbSchemaChaosHub.ChaosHub{updatedDefaultHub}, allHubs...)
+	}
 
 	for _, hub := range allHubs {
 		sum := 0
@@ -760,7 +767,7 @@ func (c *chaosHubService) ListPredefinedExperiments(ctx context.Context, hubID s
 func (c *chaosHubService) getChaosHubDetails(ctx context.Context, hubID string, projectID string) (model.ChaosHub, error) {
 
 	defaultHub := c.listDefaultHubs()
-	if defaultHub.ID == hubID {
+	if isDefaultHubEnabled() && defaultHub.ID == hubID {
 		return *defaultHub, nil
 	}
 
@@ -932,6 +939,11 @@ func (c *chaosHubService) GetChaosHubStats(ctx context.Context, projectID string
 		}},
 	}
 
+	defaultHubCount := 0
+	if isDefaultHubEnabled() {
+		defaultHubCount = 1
+	}
+
 	facetStage := bson.D{
 		{"$facet", bson.D{
 			{"total_chaos_hubs", bson.A{
@@ -951,12 +963,12 @@ func (c *chaosHubService) GetChaosHubStats(ctx context.Context, projectID string
 
 	if err = hubCursor.All(ctx, &res); err != nil || len(res) == 0 || len(res[0].TotalChaosHubs) == 0 {
 		return &model.GetChaosHubStatsResponse{
-			TotalChaosHubs: 1,
+			TotalChaosHubs: defaultHubCount,
 		}, err
 	}
 
 	return &model.GetChaosHubStatsResponse{
-		TotalChaosHubs: res[0].TotalChaosHubs[0].Count + 1,
+		TotalChaosHubs: res[0].TotalChaosHubs[0].Count + defaultHubCount,
 	}, nil
 
 }
@@ -979,6 +991,10 @@ func (c *chaosHubService) listDefaultHubs() *model.ChaosHub {
 }
 
 func (c *chaosHubService) SyncDefaultChaosHubs() {
+	if !isDefaultHubEnabled() {
+		log.Info("default chaos hub is disabled, skipping default chaos hub sync")
+		return
+	}
 	log.Infof("syncing default chaos hub directories")
 	for {
 		defaultHub := c.listDefaultHubs()
