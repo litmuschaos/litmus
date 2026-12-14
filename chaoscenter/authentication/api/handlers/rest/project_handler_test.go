@@ -542,6 +542,27 @@ func TestLeaveProject(t *testing.T) {
 		service.AssertCalled(t, "UpdateInvite", projectID, "owner-a", entities.ExitedProject, (*entities.MemberRole)(nil))
 	})
 
+	t.Run("returns 400 when concurrent leave leaves caller as the last owner", func(t *testing.T) {
+		service := new(mocks.MockedApplicationService)
+		ownerA := &entities.Member{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		ownerB := &entities.Member{UserID: "owner-b", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		proj := &entities.Project{ID: projectID, Members: []*entities.Member{ownerA, ownerB}}
+
+		service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
+		service.On("GetProjects", memberRbacFilter(projectID, "owner-a", leaveRoles, string(entities.AcceptedInvitation))).
+			Return([]*entities.Project{proj}, nil)
+		service.On("UpdateInvite", projectID, "owner-a", entities.ExitedProject, (*entities.MemberRole)(nil)).
+			Return(utils.ErrLastProjectOwner)
+
+		w := execProjectPost(t, rest.LeaveProject, service, "owner-a", map[string]interface{}{
+			"projectID": projectID,
+			"userID":    "owner-a",
+		})
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, strings.ToLower(w.Body.String()), "owner")
+	})
+
 	t.Run("succeeds when non-owner leaves even if only one owner exists", func(t *testing.T) {
 		service := new(mocks.MockedApplicationService)
 		ownerA := &entities.Member{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
@@ -741,6 +762,55 @@ func TestUpdateMemberRole(t *testing.T) {
 		}
 	})
 
+	t.Run("returns 400 when concurrent update triggers last-owner or missing-member error", func(t *testing.T) {
+		cases := []struct {
+			name          string
+			serviceErr    error
+			expectContain string
+			expectExclude string
+		}{
+			{
+				name:          "last owner race error",
+				serviceErr:    utils.ErrLastProjectOwner,
+				expectContain: "owner",
+			},
+			{
+				name:          "concurrently removed member error",
+				serviceErr:    utils.ErrProjectMemberNotFound,
+				expectExclude: "owner",
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				service := new(mocks.MockedApplicationService)
+				ownerA := &entities.Member{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+				ownerB := &entities.Member{UserID: "owner-b", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+				proj := &entities.Project{ID: projectID, Members: []*entities.Member{ownerA, ownerB}}
+				role := entities.RoleEditor
+
+				service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
+				service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
+					Return([]*entities.Project{proj}, nil)
+				service.On("UpdateMemberRole", projectID, "owner-b", &role).Return(tc.serviceErr)
+
+				w := execProjectPost(t, rest.UpdateMemberRole, service, "owner-a", map[string]interface{}{
+					"projectID": projectID,
+					"userID":    "owner-b",
+					"role":      entities.RoleEditor,
+				})
+
+				assert.Equal(t, http.StatusBadRequest, w.Code)
+				if tc.expectContain != "" {
+					assert.Contains(t, strings.ToLower(w.Body.String()), tc.expectContain)
+				}
+				if tc.expectExclude != "" {
+					assert.NotContains(t, strings.ToLower(w.Body.String()), tc.expectExclude)
+				}
+			})
+		}
+	})
+
 	t.Run("non-owner cannot update member role", func(t *testing.T) {
 		service := new(mocks.MockedApplicationService)
 		service.On("GetUser", "editor-c").Return(&entities.User{ID: "editor-c"}, nil)
@@ -755,5 +825,137 @@ func TestUpdateMemberRole(t *testing.T) {
 
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 		service.AssertNotCalled(t, "UpdateMemberRole", mock.Anything, mock.Anything, mock.Anything)
+	})
+}
+
+func TestRemoveInvitation(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	const projectID = "proj-1"
+	ownerRoles := validations.MutationRbacRules["removeInvitation"]
+
+	t.Run("co-owner can remove another accepted owner", func(t *testing.T) {
+		service := new(mocks.MockedApplicationService)
+		ownerA := &entities.Member{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		ownerB := &entities.Member{UserID: "owner-b", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		proj := &entities.Project{ID: projectID, Members: []*entities.Member{ownerA, ownerB}}
+
+		service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
+		service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
+			Return([]*entities.Project{proj}, nil)
+		service.On("RemoveInvitation", projectID, "owner-b", entities.AcceptedInvitation).Return(nil)
+
+		w := execProjectPost(t, rest.RemoveInvitation, service, "owner-a", map[string]interface{}{
+			"projectID": projectID,
+			"userID":    "owner-b",
+		})
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		service.AssertCalled(t, "RemoveInvitation", projectID, "owner-b", entities.AcceptedInvitation)
+	})
+
+	t.Run("sole active owner can cancel a pending owner invitation", func(t *testing.T) {
+		service := new(mocks.MockedApplicationService)
+		ownerA := &entities.Member{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		pendingOwnerB := &entities.Member{UserID: "owner-b", Role: entities.RoleOwner, Invitation: entities.PendingInvitation}
+		proj := &entities.Project{ID: projectID, Members: []*entities.Member{ownerA, pendingOwnerB}}
+
+		service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
+		service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
+			Return([]*entities.Project{proj}, nil)
+		service.On("RemoveInvitation", projectID, "owner-b", entities.PendingInvitation).Return(nil)
+
+		w := execProjectPost(t, rest.RemoveInvitation, service, "owner-a", map[string]interface{}{
+			"projectID": projectID,
+			"userID":    "owner-b",
+		})
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		service.AssertCalled(t, "RemoveInvitation", projectID, "owner-b", entities.PendingInvitation)
+	})
+
+	t.Run("returns 400 when target user is not in project or already exited", func(t *testing.T) {
+		cases := []struct {
+			name     string
+			members  []*entities.Member
+			targetID string
+		}{
+			{
+				name: "missing member",
+				members: []*entities.Member{
+					{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation},
+				},
+				targetID: "outsider-d",
+			},
+			{
+				name: "exited member",
+				members: []*entities.Member{
+					{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation},
+					{UserID: "editor-c", Role: entities.RoleEditor, Invitation: entities.ExitedProject},
+				},
+				targetID: "editor-c",
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				service := new(mocks.MockedApplicationService)
+				proj := &entities.Project{ID: projectID, Members: tc.members}
+
+				service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
+				service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
+					Return([]*entities.Project{proj}, nil)
+
+				w := execProjectPost(t, rest.RemoveInvitation, service, "owner-a", map[string]interface{}{
+					"projectID": projectID,
+					"userID":    tc.targetID,
+				})
+
+				assert.Equal(t, http.StatusBadRequest, w.Code)
+				assert.NotContains(t, strings.ToLower(w.Body.String()), "owner")
+				service.AssertNotCalled(t, "RemoveInvitation", mock.Anything, mock.Anything, mock.Anything)
+			})
+		}
+	})
+
+	t.Run("returns 400 when concurrent removal leaves target as the last owner", func(t *testing.T) {
+		service := new(mocks.MockedApplicationService)
+		ownerA := &entities.Member{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		ownerB := &entities.Member{UserID: "owner-b", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		proj := &entities.Project{ID: projectID, Members: []*entities.Member{ownerA, ownerB}}
+
+		service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
+		service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
+			Return([]*entities.Project{proj}, nil)
+		service.On("RemoveInvitation", projectID, "owner-b", entities.AcceptedInvitation).
+			Return(utils.ErrLastProjectOwner)
+
+		w := execProjectPost(t, rest.RemoveInvitation, service, "owner-a", map[string]interface{}{
+			"projectID": projectID,
+			"userID":    "owner-b",
+		})
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, strings.ToLower(w.Body.String()), "owner")
+	})
+
+	t.Run("owner cannot remove themselves via remove_invitation", func(t *testing.T) {
+		service := new(mocks.MockedApplicationService)
+		ownerA := &entities.Member{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		ownerB := &entities.Member{UserID: "owner-b", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		proj := &entities.Project{ID: projectID, Members: []*entities.Member{ownerA, ownerB}}
+
+		service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
+		service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
+			Return([]*entities.Project{proj}, nil)
+
+		w := execProjectPost(t, rest.RemoveInvitation, service, "owner-a", map[string]interface{}{
+			"projectID": projectID,
+			"userID":    "owner-a",
+		})
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "Leave Project")
+		service.AssertNotCalled(t, "RemoveInvitation", mock.Anything, mock.Anything, mock.Anything)
 	})
 }
