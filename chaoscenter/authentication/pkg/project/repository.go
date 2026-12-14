@@ -227,7 +227,7 @@ func (r repository) AddMember(projectID string, member *entities.Member) error {
 }
 
 func activeDeactivatedAtFilter() bson.D {
-	return bson.D{{"$not", bson.D{{"$gt", int64(0)}}}}
+	return bson.D{{Key: "$not", Value: bson.D{{Key: "$gt", Value: int64(0)}}}}
 }
 
 func isActiveAcceptedOwner(member *entities.Member) bool {
@@ -239,12 +239,12 @@ func isActiveAcceptedOwner(member *entities.Member) bool {
 
 func otherActiveOwnerFilter(excludedUserID string) bson.D {
 	return bson.D{
-		{"members", bson.D{
-			{"$elemMatch", bson.D{
-				{"user_id", bson.D{{"$ne", excludedUserID}}},
-				{"role", entities.RoleOwner},
-				{"invitation", entities.AcceptedInvitation},
-				{"deactivated_at", activeDeactivatedAtFilter()},
+		{Key: "members", Value: bson.D{
+			{Key: "$elemMatch", Value: bson.D{
+				{Key: "user_id", Value: bson.D{{Key: "$ne", Value: excludedUserID}}},
+				{Key: "role", Value: entities.RoleOwner},
+				{Key: "invitation", Value: entities.AcceptedInvitation},
+				{Key: "deactivated_at", Value: activeDeactivatedAtFilter()},
 			}},
 		}},
 	}
@@ -252,13 +252,13 @@ func otherActiveOwnerFilter(excludedUserID string) bson.D {
 
 func memberIsNotActiveOwnerFilter(userID string, expectedInvitation entities.Invitation) bson.D {
 	return bson.D{
-		{"members", bson.D{
-			{"$elemMatch", bson.D{
-				{"user_id", userID},
-				{"invitation", expectedInvitation},
-				{"$or", bson.A{
-					bson.D{{"role", bson.D{{"$ne", entities.RoleOwner}}}},
-					bson.D{{"deactivated_at", bson.D{{"$gt", int64(0)}}}},
+		{Key: "members", Value: bson.D{
+			{Key: "$elemMatch", Value: bson.D{
+				{Key: "user_id", Value: userID},
+				{Key: "invitation", Value: expectedInvitation},
+				{Key: "$or", Value: bson.A{
+					bson.D{{Key: "role", Value: bson.D{{Key: "$ne", Value: entities.RoleOwner}}}},
+					bson.D{{Key: "deactivated_at", Value: bson.D{{Key: "$gt", Value: int64(0)}}}},
 				}},
 			}},
 		}},
@@ -308,18 +308,18 @@ func (r repository) RemoveInvitation(projectID string, userID string, invitation
 	}
 
 	query := bson.D{
-		{"_id", projectID},
-		{"members", bson.D{
-			{"$elemMatch", bson.D{
-				{"user_id", userID},
-				{"invitation", invitation},
+		{Key: "_id", Value: projectID},
+		{Key: "members", Value: bson.D{
+			{Key: "$elemMatch", Value: bson.D{
+				{Key: "user_id", Value: userID},
+				{Key: "invitation", Value: invitation},
 			}},
 		}},
 	}
 	if invitation == entities.AcceptedInvitation {
 		query = append(query, bson.E{
-			"$or",
-			bson.A{
+			Key: "$or",
+			Value: bson.A{
 				memberIsNotActiveOwnerFilter(userID, entities.AcceptedInvitation),
 				otherActiveOwnerFilter(userID),
 			},
@@ -327,10 +327,10 @@ func (r repository) RemoveInvitation(projectID string, userID string, invitation
 	}
 
 	update := bson.D{
-		{"$pull", bson.D{
-			{"members", bson.D{
-				{"user_id", userID},
-				{"invitation", invitation},
+		{Key: "$pull", Value: bson.D{
+			{Key: "members", Value: bson.D{
+				{Key: "user_id", Value: userID},
+				{Key: "invitation", Value: invitation},
 			}},
 		}},
 	}
@@ -348,49 +348,49 @@ func (r repository) RemoveInvitation(projectID string, userID string, invitation
 
 // UpdateInvite updates the status of sent invitation
 func (r repository) UpdateInvite(projectID string, userID string, invitation entities.Invitation, role *entities.MemberRole) error {
-	arrayFilter := bson.D{{"elem.user_id", userID}}
-	query := bson.D{{"_id", projectID}}
+	arrayFilter := bson.D{{Key: "elem.user_id", Value: userID}}
+	query := bson.D{{Key: "_id", Value: projectID}}
 	var update bson.D
 
 	switch invitation {
 	case entities.PendingInvitation:
 		update = bson.D{
-			{"$set", bson.D{
-				{"members.$[elem].invitation", invitation},
-				{"members.$[elem].role", role},
+			{Key: "$set", Value: bson.D{
+				{Key: "members.$[elem].invitation", Value: invitation},
+				{Key: "members.$[elem].role", Value: role},
 			}}}
 	case entities.DeclinedInvitation:
 		update = bson.D{
-			{"$set", bson.D{
-				{"members.$[elem].invitation", invitation},
+			{Key: "$set", Value: bson.D{
+				{Key: "members.$[elem].invitation", Value: invitation},
 			}}}
 	case entities.AcceptedInvitation:
 		update = bson.D{
-			{"$set", bson.D{
-				{"members.$[elem].invitation", invitation},
-				{"members.$[elem].joined_at", time.Now().UnixMilli()},
+			{Key: "$set", Value: bson.D{
+				{Key: "members.$[elem].invitation", Value: invitation},
+				{Key: "members.$[elem].joined_at", Value: time.Now().UnixMilli()},
 			}}}
 	case entities.ExitedProject:
 		arrayFilter = bson.D{
-			{"elem.user_id", userID},
-			{"elem.invitation", entities.AcceptedInvitation},
+			{Key: "elem.user_id", Value: userID},
+			{Key: "elem.invitation", Value: entities.AcceptedInvitation},
 		}
 		query = bson.D{
-			{"_id", projectID},
-			{"members", bson.D{
-				{"$elemMatch", bson.D{
-					{"user_id", userID},
-					{"invitation", entities.AcceptedInvitation},
+			{Key: "_id", Value: projectID},
+			{Key: "members", Value: bson.D{
+				{Key: "$elemMatch", Value: bson.D{
+					{Key: "user_id", Value: userID},
+					{Key: "invitation", Value: entities.AcceptedInvitation},
 				}},
 			}},
-			{"$or", bson.A{
+			{Key: "$or", Value: bson.A{
 				memberIsNotActiveOwnerFilter(userID, entities.AcceptedInvitation),
 				otherActiveOwnerFilter(userID),
 			}},
 		}
 		update = bson.D{
-			{"$set", bson.D{
-				{"members.$[elem].invitation", invitation},
+			{Key: "$set", Value: bson.D{
+				{Key: "members.$[elem].invitation", Value: invitation},
 			}}}
 	}
 
@@ -434,33 +434,33 @@ func (r repository) UpdateMemberRole(projectID string, userID string, role *enti
 	opts := options.Update().SetArrayFilters(options.ArrayFilters{
 		Filters: []interface{}{
 			bson.D{
-				{"elem.user_id", userID},
-				{"elem.invitation", entities.AcceptedInvitation},
+				{Key: "elem.user_id", Value: userID},
+				{Key: "elem.invitation", Value: entities.AcceptedInvitation},
 			},
 		},
 	})
 
 	query := bson.D{
-		{"_id", projectID},
-		{"members", bson.D{
-			{"$elemMatch", bson.D{
-				{"user_id", userID},
-				{"invitation", entities.AcceptedInvitation},
+		{Key: "_id", Value: projectID},
+		{Key: "members", Value: bson.D{
+			{Key: "$elemMatch", Value: bson.D{
+				{Key: "user_id", Value: userID},
+				{Key: "invitation", Value: entities.AcceptedInvitation},
 			}},
 		}},
 	}
 	demotesOwner := *role != entities.RoleOwner
 	if demotesOwner {
 		query = append(query, bson.E{
-			"$or",
-			bson.A{
+			Key: "$or",
+			Value: bson.A{
 				memberIsNotActiveOwnerFilter(userID, entities.AcceptedInvitation),
 				otherActiveOwnerFilter(userID),
 			},
 		})
 	}
 
-	update := bson.D{{"$set", bson.M{"members.$[elem].role": role}}}
+	update := bson.D{{Key: "$set", Value: bson.M{"members.$[elem].role": role}}}
 
 	result, err := r.Collection.UpdateOne(context.TODO(), query, update, opts)
 	if err != nil {
@@ -532,32 +532,32 @@ func (r repository) UpdateProjectState(ctx context.Context, userID string, deact
 // GetOwnerProjects takes a userID to retrieve the project IDs in which user is the owner
 func (r repository) GetOwnerProjects(ctx context.Context, userID string) ([]*entities.Project, error) {
 	filter := bson.D{
-		{"is_removed", false},
-		{"members", bson.D{
-			{"$elemMatch", bson.D{
-				{"user_id", userID},
-				{"role", entities.RoleOwner},
-				{"invitation", entities.AcceptedInvitation},
-				{"deactivated_at", activeDeactivatedAtFilter()},
+		{Key: "is_removed", Value: false},
+		{Key: "members", Value: bson.D{
+			{Key: "$elemMatch", Value: bson.D{
+				{Key: "user_id", Value: userID},
+				{Key: "role", Value: entities.RoleOwner},
+				{Key: "invitation", Value: entities.AcceptedInvitation},
+				{Key: "deactivated_at", Value: activeDeactivatedAtFilter()},
 			}},
 		}}}
 
 	pipeline := mongo.Pipeline{
-		bson.D{{"$match", filter}},
-		bson.D{{"$project", bson.D{
-			{"name", 1},
-			{"state", 1},
-			{"created_at", 1},
-			{"updated_at", 1},
-			{"created_by", 1},
-			{"updated_by", 1},
-			{"is_removed", 1},
-			{"members", bson.D{
-				{"$filter", bson.D{
-					{"input", "$members"},
-					{"as", "member"},
-					{"cond", bson.D{{
-						"$eq", bson.A{"$$member.invitation", entities.AcceptedInvitation},
+		bson.D{{Key: "$match", Value: filter}},
+		bson.D{{Key: "$project", Value: bson.D{
+			{Key: "name", Value: 1},
+			{Key: "state", Value: 1},
+			{Key: "created_at", Value: 1},
+			{Key: "updated_at", Value: 1},
+			{Key: "created_by", Value: 1},
+			{Key: "updated_by", Value: 1},
+			{Key: "is_removed", Value: 1},
+			{Key: "members", Value: bson.D{
+				{Key: "$filter", Value: bson.D{
+					{Key: "input", Value: "$members"},
+					{Key: "as", Value: "member"},
+					{Key: "cond", Value: bson.D{{
+						Key: "$eq", Value: bson.A{"$$member.invitation", entities.AcceptedInvitation},
 					}}},
 				}},
 			}},
@@ -580,7 +580,7 @@ func (r repository) GetOwnerProjects(ctx context.Context, userID string) ([]*ent
 
 // GetProjectOwners takes projectID and returns the owners
 func (r repository) GetProjectOwners(projectID string) ([]*entities.Member, error) {
-	filter := bson.D{{"_id", bson.D{{"$eq", projectID}}}}
+	filter := bson.D{{Key: "_id", Value: bson.D{{Key: "$eq", Value: projectID}}}}
 
 	var project struct {
 		Members []*entities.Member `bson:"members"`
