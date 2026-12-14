@@ -590,8 +590,6 @@ func TestUpdateMemberRole(t *testing.T) {
 				service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
 				service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
 					Return([]*entities.Project{proj}, nil)
-				service.On("GetProjectByProjectID", projectID).Return(proj, nil).Maybe()
-				service.On("GetProjectOwners", projectID).Return([]*entities.Member{ownerA}, nil).Maybe()
 				service.On("UpdateMemberRole", projectID, "editor-c", &role).Return(nil)
 
 				w := execProjectPost(t, rest.UpdateMemberRole, service, "owner-a", map[string]interface{}{
@@ -618,8 +616,6 @@ func TestUpdateMemberRole(t *testing.T) {
 				service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
 				service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
 					Return([]*entities.Project{proj}, nil)
-				service.On("GetProjectByProjectID", projectID).Return(proj, nil).Maybe()
-				service.On("GetProjectOwners", projectID).Return([]*entities.Member{ownerA, ownerB}, nil).Maybe()
 				service.On("UpdateMemberRole", projectID, "owner-b", &role).Return(nil)
 
 				w := execProjectPost(t, rest.UpdateMemberRole, service, "owner-a", map[string]interface{}{
@@ -646,9 +642,7 @@ func TestUpdateMemberRole(t *testing.T) {
 				service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
 				service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
 					Return([]*entities.Project{proj}, nil)
-				service.On("GetProjectByProjectID", projectID).Return(proj, nil).Maybe()
-				service.On("GetProjectOwners", projectID).Return([]*entities.Member{ownerA, ownerB}, nil).Maybe()
-				service.On("UpdateMemberRole", projectID, "owner-a", &role).Return(nil).Maybe()
+				service.On("UpdateMemberRole", projectID, "owner-a", &role).Return(nil)
 
 				w := execProjectPost(t, rest.UpdateMemberRole, service, "owner-a", map[string]interface{}{
 					"projectID": projectID,
@@ -667,14 +661,10 @@ func TestUpdateMemberRole(t *testing.T) {
 		ownerA := &entities.Member{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
 		editorC := &entities.Member{UserID: "editor-c", Role: entities.RoleEditor, Invitation: entities.AcceptedInvitation}
 		proj := &entities.Project{ID: projectID, Members: []*entities.Member{ownerA, editorC}}
-		role := entities.RoleEditor
 
 		service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
 		service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
 			Return([]*entities.Project{proj}, nil)
-		service.On("GetProjectByProjectID", projectID).Return(proj, nil).Maybe()
-		service.On("GetProjectOwners", projectID).Return([]*entities.Member{ownerA}, nil).Maybe()
-		service.On("UpdateMemberRole", projectID, "owner-a", &role).Return(nil).Maybe()
 
 		w := execProjectPost(t, rest.UpdateMemberRole, service, "owner-a", map[string]interface{}{
 			"projectID": projectID,
@@ -685,6 +675,70 @@ func TestUpdateMemberRole(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Contains(t, strings.ToLower(w.Body.String()), "owner")
 		service.AssertNotCalled(t, "UpdateMemberRole", mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("sole owner re-selecting Owner succeeds as no-op", func(t *testing.T) {
+		service := new(mocks.MockedApplicationService)
+		ownerA := &entities.Member{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+		proj := &entities.Project{ID: projectID, Members: []*entities.Member{ownerA}}
+
+		service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
+		service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
+			Return([]*entities.Project{proj}, nil)
+
+		w := execProjectPost(t, rest.UpdateMemberRole, service, "owner-a", map[string]interface{}{
+			"projectID": projectID,
+			"userID":    "owner-a",
+			"role":      entities.RoleOwner,
+		})
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		service.AssertNotCalled(t, "UpdateMemberRole", mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("fails when target user is not an accepted member of the project", func(t *testing.T) {
+		cases := []struct {
+			name     string
+			members  []*entities.Member
+			targetID string
+		}{
+			{
+				name: "missing member",
+				members: []*entities.Member{
+					{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation},
+				},
+				targetID: "outsider-d",
+			},
+			{
+				name: "exited member",
+				members: []*entities.Member{
+					{UserID: "owner-a", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation},
+					{UserID: "editor-c", Role: entities.RoleEditor, Invitation: entities.ExitedProject},
+				},
+				targetID: "editor-c",
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				service := new(mocks.MockedApplicationService)
+				proj := &entities.Project{ID: projectID, Members: tc.members}
+
+				service.On("GetUser", "owner-a").Return(&entities.User{ID: "owner-a"}, nil)
+				service.On("GetProjects", memberRbacFilter(projectID, "owner-a", ownerRoles, string(entities.AcceptedInvitation))).
+					Return([]*entities.Project{proj}, nil)
+
+				w := execProjectPost(t, rest.UpdateMemberRole, service, "owner-a", map[string]interface{}{
+					"projectID": projectID,
+					"userID":    tc.targetID,
+					"role":      entities.RoleViewer,
+				})
+
+				assert.Equal(t, http.StatusBadRequest, w.Code)
+				assert.NotContains(t, strings.ToLower(w.Body.String()), "owner")
+				service.AssertNotCalled(t, "UpdateMemberRole", mock.Anything, mock.Anything, mock.Anything)
+			})
+		}
 	})
 
 	t.Run("non-owner cannot update member role", func(t *testing.T) {

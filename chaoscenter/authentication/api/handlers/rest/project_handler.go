@@ -928,6 +928,18 @@ func UpdateProjectName(service services.ApplicationService) gin.HandlerFunc {
 	}
 }
 
+func findProjectMember(project *entities.Project, userID string) *entities.Member {
+	if project == nil {
+		return nil
+	}
+	for _, member := range project.Members {
+		if member != nil && member.UserID == userID {
+			return member
+		}
+	}
+	return nil
+}
+
 // UpdateMemberRole 		godoc
 //
 //	@Summary		Update member role.
@@ -951,6 +963,10 @@ func UpdateMemberRole(service services.ApplicationService) gin.HandlerFunc {
 			c.JSON(utils.ErrorStatusCodes[utils.ErrInvalidRequest], presenter.CreateErrorResponse(utils.ErrInvalidRequest))
 			return
 		}
+		if member.UserID == "" {
+			c.JSON(utils.ErrorStatusCodes[utils.ErrInvalidRequest], presenter.CreateErrorResponse(utils.ErrInvalidRequest))
+			return
+		}
 
 		// Validating member role
 		if member.Role == nil || (*member.Role != entities.RoleExecutor && *member.Role != entities.RoleViewer && *member.Role != entities.RoleOwner && *member.Role != entities.RoleEditor) {
@@ -958,7 +974,7 @@ func UpdateMemberRole(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		err = validations.RbacValidator(c.MustGet("uid").(string),
+		project, err := validations.ValidateProjectAccess(c.MustGet("uid").(string),
 			member.ProjectID,
 			validations.MutationRbacRules["updateMemberRole"],
 			string(entities.AcceptedInvitation),
@@ -970,9 +986,19 @@ func UpdateMemberRole(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		uid := c.MustGet("uid").(string)
-		if uid == member.UserID {
-			c.JSON(http.StatusBadRequest, gin.H{"message": "User cannot change their own role."})
+		targetMember := findProjectMember(project, member.UserID)
+		if targetMember == nil || targetMember.Invitation != entities.AcceptedInvitation {
+			c.JSON(http.StatusBadRequest, gin.H{"message": "User is not a part of your project"})
+			return
+		}
+
+		if targetMember.Role == *member.Role {
+			c.JSON(http.StatusOK, response.MessageResponse{Message: "successful"})
+			return
+		}
+
+		if *member.Role != entities.RoleOwner && isLastActiveOwner(project, member.UserID) {
+			c.JSON(utils.ErrorStatusCodes[utils.ErrInvalidRequest], gin.H{"message": "Cannot change role. There must be at least one owner."})
 			return
 		}
 
