@@ -193,6 +193,14 @@ export type {
 } from './hooks/useUpdateDetailsMutation';
 export { updateDetails, useUpdateDetailsMutation } from './hooks/useUpdateDetailsMutation';
 export type {
+  UpdateMemberRoleErrorResponse,
+  UpdateMemberRoleMutationProps,
+  UpdateMemberRoleOkResponse,
+  UpdateMemberRoleProps,
+  UpdateMemberRoleRequestBody
+} from './hooks/useUpdateMemberRoleMutation';
+export { updateMemberRole, useUpdateMemberRoleMutation } from './hooks/useUpdateMemberRoleMutation';
+export type {
   UpdatePasswordErrorResponse,
   UpdatePasswordMutationProps,
   UpdatePasswordOkResponse,

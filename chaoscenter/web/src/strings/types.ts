@@ -5,7 +5,7 @@
 export type PrimitiveObject<T extends string> = Record<T, string | number | boolean>
 
 export interface StringsMap {
-  '404Error': unknown
+    '404Error': unknown
   'Editor': unknown
   'Executor': unknown
   'FRI': unknown
@@ -276,6 +276,8 @@ export interface StringsMap {
   'editName': unknown
   'editProbe': unknown
   'editProjectName': unknown
+  'editRole': unknown
+  'editRoleDescription': PrimitiveObject<'username'>
   'editSameExperimentDescription': unknown
   'editSameExperimentTitle': unknown
   'editYaml': unknown
@@ -484,6 +486,7 @@ export interface StringsMap {
   'labelSelector': unknown
   'lastHeartBeat': unknown
   'lastModified': unknown
+  'lastOwnerRestriction': unknown
   'lastResilienceScore': unknown
   'lastRun': unknown
   'lastSyncedAt': unknown
@@ -494,6 +497,7 @@ export interface StringsMap {
   'learnMore': unknown
   'leaveProject': unknown
   'leaveProjectDescription': unknown
+  'leaveProjectSuccess': unknown
   'leaveThisPage': unknown
   'letsGetStarted': unknown
   'lightMode': unknown
@@ -517,6 +521,7 @@ export interface StringsMap {
   'markRunAsComplete': unknown
   'markRunAsCompleteDescription': unknown
   'meetsExpectations': unknown
+  'memberRoleUpdatedSuccess': unknown
   'members': unknown
   'membersNotAvailableMessage': unknown
   'membersNotAvailableTitle': unknown

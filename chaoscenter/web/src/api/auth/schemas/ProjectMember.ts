@@ -3,6 +3,7 @@
 // Please do not modify this code directly.
 
 export interface ProjectMember {
+  deactivatedAt?: number;
   email?: string;
   invitation: 'Accepted' | 'Declined' | 'Exited' | 'Pending';
   joinedAt?: string;

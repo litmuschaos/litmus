@@ -28,7 +28,7 @@ export default function ProjectCard({ data }: ProjectCardProps): React.ReactElem
 
   const handleProjectSelect = (): void => {
     const projectRole = data.members?.find(member => member.userID === currentUserInfo?.ID)?.role;
-    updateAppStore({ projectID: data.projectID, projectName: data.name });
+    updateAppStore({ projectID: data.projectID, projectName: data.name, projectRole });
     setUserDetails({
       projectRole,
       projectID: data.projectID

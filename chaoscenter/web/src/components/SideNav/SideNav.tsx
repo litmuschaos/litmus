@@ -9,6 +9,7 @@ import { useLogout, useRouteWithBaseUrl } from '@hooks';
 import { useStrings } from '@strings';
 import ProjectSelectorController from '@controllers/ProjectSelector';
 import NavExpandable from '@components/NavExpandable';
+import { useAppStore } from '@context';
 import { getUserDetails } from '@utils';
 import { PermissionGroup } from '@models';
 import css from './SideNav.module.scss';
@@ -62,7 +63,8 @@ export default function SideNav(): ReactElement {
   const { getString } = useStrings();
   const paths = useRouteWithBaseUrl();
   const { forceLogout } = useLogout();
-  const { projectRole } = getUserDetails();
+  const { projectRole: storeProjectRole } = useAppStore();
+  const projectRole = storeProjectRole || getUserDetails().projectRole;
   const accountScopedPaths = useRouteWithBaseUrl('account');
   const collapseByDefault = false;
   const [sideNavHovered, setSideNavhovered] = useState<boolean>(false);
