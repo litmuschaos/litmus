@@ -678,6 +678,32 @@ func DeclineInvitation(service services.ApplicationService) gin.HandlerFunc {
 	}
 }
 
+func isActiveAcceptedOwner(member *entities.Member) bool {
+	if member == nil || member.Role != entities.RoleOwner || member.Invitation != entities.AcceptedInvitation {
+		return false
+	}
+	return member.DeactivatedAt == nil || *member.DeactivatedAt == 0
+}
+
+func isLastActiveOwner(project *entities.Project, userID string) bool {
+	if project == nil {
+		return false
+	}
+	targetIsActiveOwner := false
+	otherActiveOwners := 0
+	for _, member := range project.Members {
+		if !isActiveAcceptedOwner(member) {
+			continue
+		}
+		if member.UserID == userID {
+			targetIsActiveOwner = true
+		} else {
+			otherActiveOwners++
+		}
+	}
+	return targetIsActiveOwner && otherActiveOwners == 0
+}
+
 // LeaveProject 		godoc
 //
 //	@Summary		Leave project.
@@ -702,20 +728,6 @@ func LeaveProject(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		if member.Role != nil && *member.Role == entities.RoleOwner {
-			owners, err := service.GetProjectOwners(member.ProjectID)
-			if err != nil {
-				log.Error(err)
-				c.JSON(utils.ErrorStatusCodes[utils.ErrServerError], presenter.CreateErrorResponse(utils.ErrServerError))
-				return
-			}
-
-			if len(owners) == 1 {
-				c.JSON(utils.ErrorStatusCodes[utils.ErrInvalidRequest], gin.H{"message": "Cannot leave project. There must be at least one owner."})
-				return
-			}
-		}
-
 		uid := c.MustGet("uid").(string)
 
 		// admin/user shouldn't be able to perform any task if it's default pwd is not changes(initial login is true)
@@ -730,7 +742,7 @@ func LeaveProject(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		err = validations.RbacValidator(uid, member.ProjectID,
+		project, err := validations.ValidateProjectAccess(uid, member.ProjectID,
 			validations.MutationRbacRules["leaveProject"],
 			string(entities.AcceptedInvitation),
 			service)
@@ -738,6 +750,11 @@ func LeaveProject(service services.ApplicationService) gin.HandlerFunc {
 			log.Warn(err)
 			c.JSON(utils.ErrorStatusCodes[utils.ErrUnauthorized],
 				presenter.CreateErrorResponse(utils.ErrUnauthorized))
+			return
+		}
+
+		if isLastActiveOwner(project, uid) {
+			c.JSON(utils.ErrorStatusCodes[utils.ErrInvalidRequest], gin.H{"message": "Cannot leave project. There must be at least one owner."})
 			return
 		}
 
