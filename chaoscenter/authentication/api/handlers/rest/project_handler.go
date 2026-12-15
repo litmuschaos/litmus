@@ -1018,7 +1018,7 @@ func UpdateMemberRole(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		err = service.UpdateMemberRole(member.ProjectID, member.UserID, member.Role)
+		err = service.UpdateMemberRole(project.ID, targetMember.UserID, member.Role)
 		if err != nil {
 			handleMembershipMutationError(c, err)
 			return
