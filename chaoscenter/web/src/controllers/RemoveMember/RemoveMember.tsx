@@ -2,6 +2,8 @@ import React from 'react';
 import { useToaster } from '@harnessio/uicore';
 import type { QueryObserverResult, RefetchOptions, RefetchQueryFilters } from '@tanstack/react-query';
 import { GetProjectMembersOkResponse, useRemoveInvitationMutation } from '@api/auth';
+import { useStrings } from '@strings';
+import { getAuthErrorMessage } from '@utils';
 import RemoveMemberView from '@views/RemoveMember';
 
 interface RemoveMemberControllerProps {
@@ -14,7 +16,8 @@ interface RemoveMemberControllerProps {
 }
 export default function RemoveMemberController(props: RemoveMemberControllerProps): React.ReactElement {
   const { userID, username, hideDeleteModal, getMembersRefetch } = props;
-  const { showSuccess } = useToaster();
+  const { showSuccess, showError } = useToaster();
+  const { getString } = useStrings();
 
   const { mutate: removeMemberMutation } = useRemoveInvitationMutation(
     {},
@@ -22,6 +25,11 @@ export default function RemoveMemberController(props: RemoveMemberControllerProp
       onSuccess: data => {
         getMembersRefetch();
         showSuccess(data.message);
+      },
+      onError: err => {
+        showError(getAuthErrorMessage(err, getString('noData.message')));
+        getMembersRefetch();
+        hideDeleteModal();
       }
     }
   );

@@ -20,3 +20,4 @@ export * from './isOnPrem';
 export * from './usePermissions';
 export * from './setForwardedRef';
 export * from './yamlUtils';
+export * from './projectMembers';

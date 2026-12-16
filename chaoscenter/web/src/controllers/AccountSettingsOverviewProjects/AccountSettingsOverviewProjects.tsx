@@ -52,6 +52,8 @@ export default function AccountSettingsOverviewProjectsController({
         projectData={ownerProjectsData?.data}
         useGetOwnerProjectsQuery={getOwnerProjectsLoading}
         getProjectDataRefetch={getProjectDataRefetch}
+        projectsJoinedRefetch={projectsJoinedRefetch}
+        getUserWithProjectsRefetch={getUserWithProjectsRefetch}
       />
       <ProjectsJoinedView
         joinedProjects={projectsJoinedData}

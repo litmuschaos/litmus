@@ -31,7 +31,7 @@ export function setUserDetails({
   isInitialLogin
 }: Partial<Omit<UserDetailsProps, 'accountID' | 'accountRole'>>): void {
   if (accessToken) localStorage.setItem('accessToken', accessToken);
-  if (projectRole) localStorage.setItem('projectRole', projectRole);
+  if (projectRole !== null && projectRole !== undefined) localStorage.setItem('projectRole', projectRole);
   if (projectID !== null && projectID !== undefined) localStorage.setItem('projectID', projectID);
   if (isInitialLogin !== undefined) localStorage.setItem('isInitialLogin', `${isInitialLogin}`);
 }

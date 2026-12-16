@@ -29,7 +29,7 @@ export default function ProjectDashboardCardContainer(props: ProjectDashboardCar
 
   const handleProjectSelect = (project: Project): void => {
     const projectRole = project.members?.find(member => member.userID === currentUserInfo?.ID)?.role;
-    updateAppStore({ projectID: project.projectID, projectName: project.name });
+    updateAppStore({ projectID: project.projectID, projectName: project.name, projectRole });
     setUserDetails({
       projectRole,
       projectID: project.projectID

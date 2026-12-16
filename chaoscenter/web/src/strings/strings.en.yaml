@@ -319,6 +319,8 @@ editInChaosStudio: Edit in Chaos Studio
 editName: Edit Name
 editProbe: Edit Probe
 editProjectName: Edit Project Name
+editRole: Edit Role
+editRoleDescription: Update project role for {{username}}
 editSameExperimentDescription: >-
   When you edit directly on the existing experiment, you will not be able to
   change the name and target environment/infrastructures of this experiment. And
@@ -582,6 +584,9 @@ kubernetesSetupInstructions: Kubernetes Setup Instructions
 labelSelector: Label Selector
 lastHeartBeat: Last HeartBeat
 lastModified: Last Modified
+lastOwnerRestriction: >-
+  A project must have at least one active owner. Promote another member to Owner
+  or wait for an invited Owner to accept first.
 lastResilienceScore: Last Resilience Score
 lastRun: Last Run
 lastSyncedAt: Last Synced at
@@ -592,6 +597,7 @@ launchExperiment: Launch Experiment
 learnMore: Learn More
 leaveProject: Leave Project
 leaveProjectDescription: Are you sure you want to leave the project?
+leaveProjectSuccess: Successfully left the project
 leaveThisPage: Leave this Page
 letsGetStarted: Let`s get started
 lightMode: Light mode
@@ -615,6 +621,7 @@ manually: '| Manually'
 markRunAsComplete: Mark Run as Complete
 markRunAsCompleteDescription: This will mark the run as complete and you will no longer be able to re-run.
 meetsExpectations: The resilience score has met the expectation.
+memberRoleUpdatedSuccess: Member role updated successfully
 members: Members
 membersNotAvailableMessage: No active project members available
 membersNotAvailableTitle: No members present
@@ -909,7 +916,6 @@ probeValidation:
   url: URL is a required field
   value: Comparator value is a required field
   version: Probe version is a required field
-
 probes: Probes
 probesArePassed: probes are passed
 problems: Problems

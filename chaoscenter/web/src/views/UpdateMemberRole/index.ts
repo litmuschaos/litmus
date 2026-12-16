@@ -1,0 +1,1 @@
+export { UpdateMemberRoleView } from './UpdateMemberRole';

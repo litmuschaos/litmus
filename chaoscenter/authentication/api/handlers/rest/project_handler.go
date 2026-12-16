@@ -678,6 +678,46 @@ func DeclineInvitation(service services.ApplicationService) gin.HandlerFunc {
 	}
 }
 
+func isActiveAcceptedOwner(member *entities.Member) bool {
+	if member == nil || member.Role != entities.RoleOwner || member.Invitation != entities.AcceptedInvitation {
+		return false
+	}
+	return member.DeactivatedAt == nil || *member.DeactivatedAt == 0
+}
+
+func isLastActiveOwner(project *entities.Project, userID string) bool {
+	if project == nil {
+		return false
+	}
+	targetIsActiveOwner := false
+	otherActiveOwners := 0
+	for _, member := range project.Members {
+		if !isActiveAcceptedOwner(member) {
+			continue
+		}
+		if member.UserID == userID {
+			targetIsActiveOwner = true
+		} else {
+			otherActiveOwners++
+		}
+	}
+	return targetIsActiveOwner && otherActiveOwners == 0
+}
+
+func handleMembershipMutationError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, utils.ErrLastProjectOwner):
+		c.JSON(utils.ErrorStatusCodes[utils.ErrLastProjectOwner], presenter.CreateErrorResponse(utils.ErrLastProjectOwner))
+	case errors.Is(err, utils.ErrProjectMemberNotFound):
+		c.JSON(utils.ErrorStatusCodes[utils.ErrProjectMemberNotFound], presenter.CreateErrorResponse(utils.ErrProjectMemberNotFound))
+	case errors.Is(err, utils.ErrProjectNotFound):
+		c.JSON(utils.ErrorStatusCodes[utils.ErrProjectNotFound], presenter.CreateErrorResponse(utils.ErrProjectNotFound))
+	default:
+		log.Error(err)
+		c.JSON(utils.ErrorStatusCodes[utils.ErrServerError], presenter.CreateErrorResponse(utils.ErrServerError))
+	}
+}
+
 // LeaveProject 		godoc
 //
 //	@Summary		Leave project.
@@ -702,20 +742,6 @@ func LeaveProject(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		if member.Role != nil && *member.Role == entities.RoleOwner {
-			owners, err := service.GetProjectOwners(member.ProjectID)
-			if err != nil {
-				log.Error(err)
-				c.JSON(utils.ErrorStatusCodes[utils.ErrServerError], presenter.CreateErrorResponse(utils.ErrServerError))
-				return
-			}
-
-			if len(owners) == 1 {
-				c.JSON(utils.ErrorStatusCodes[utils.ErrInvalidRequest], gin.H{"message": "Cannot leave project. There must be at least one owner."})
-				return
-			}
-		}
-
 		uid := c.MustGet("uid").(string)
 
 		// admin/user shouldn't be able to perform any task if it's default pwd is not changes(initial login is true)
@@ -730,7 +756,7 @@ func LeaveProject(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		err = validations.RbacValidator(uid, member.ProjectID,
+		project, err := validations.ValidateProjectAccess(uid, member.ProjectID,
 			validations.MutationRbacRules["leaveProject"],
 			string(entities.AcceptedInvitation),
 			service)
@@ -741,10 +767,14 @@ func LeaveProject(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
+		if isLastActiveOwner(project, uid) {
+			c.JSON(utils.ErrorStatusCodes[utils.ErrLastProjectOwner], presenter.CreateErrorResponse(utils.ErrLastProjectOwner))
+			return
+		}
+
 		err = service.UpdateInvite(member.ProjectID, uid, entities.ExitedProject, nil)
 		if err != nil {
-			log.Error(err)
-			c.JSON(utils.ErrorStatusCodes[utils.ErrServerError], presenter.CreateErrorResponse(utils.ErrServerError))
+			handleMembershipMutationError(c, err)
 			return
 		}
 
@@ -780,8 +810,10 @@ func RemoveInvitation(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
+		uid := c.MustGet("uid").(string)
+
 		// admin/user shouldn't be able to perform any task if it's default pwd is not changes(initial login is true)
-		initialLogin, err := CheckInitialLogin(service, c.MustGet("uid").(string))
+		initialLogin, err := CheckInitialLogin(service, uid)
 		if err != nil {
 			c.JSON(utils.ErrorStatusCodes[utils.ErrServerError], presenter.CreateErrorResponse(utils.ErrServerError))
 			return
@@ -792,7 +824,7 @@ func RemoveInvitation(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		err = validations.RbacValidator(c.MustGet("uid").(string), member.ProjectID,
+		project, err := validations.ValidateProjectAccess(uid, member.ProjectID,
 			validations.MutationRbacRules["removeInvitation"],
 			string(entities.AcceptedInvitation),
 			service)
@@ -803,35 +835,36 @@ func RemoveInvitation(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		uid := c.MustGet("uid").(string)
 		if uid == member.UserID {
 			c.JSON(http.StatusBadRequest, gin.H{"message": "User cannot remove invitation of themselves use Leave Project."})
 			return
 		}
 
-		invitation, err := getInvitation(service, member)
-		if err != nil {
-			log.Error(err)
-			c.JSON(utils.ErrorStatusCodes[utils.ErrServerError], presenter.CreateErrorResponse(utils.ErrServerError))
+		targetMember := findProjectMember(project, member.UserID)
+		if targetMember == nil {
+			c.JSON(utils.ErrorStatusCodes[utils.ErrProjectMemberNotFound], presenter.CreateErrorResponse(utils.ErrProjectMemberNotFound))
 			return
 		}
 
-		switch invitation {
+		switch targetMember.Invitation {
 		case entities.AcceptedInvitation, entities.PendingInvitation:
-			{
-				err := service.RemoveInvitation(member.ProjectID, member.UserID, invitation)
-				if err != nil {
-					log.Error(err)
-					c.JSON(utils.ErrorStatusCodes[utils.ErrServerError], presenter.CreateErrorResponse(utils.ErrServerError))
-					return
-				}
+			if targetMember.Invitation == entities.AcceptedInvitation && isLastActiveOwner(project, member.UserID) {
+				c.JSON(utils.ErrorStatusCodes[utils.ErrLastProjectOwner], presenter.CreateErrorResponse(utils.ErrLastProjectOwner))
+				return
+			}
+			err := service.RemoveInvitation(member.ProjectID, member.UserID, targetMember.Invitation)
+			if err != nil {
+				handleMembershipMutationError(c, err)
+				return
 			}
 
 		case entities.DeclinedInvitation, entities.ExitedProject:
-			{
-				c.JSON(http.StatusBadRequest, gin.H{"message": "User is not a part of your project"})
-				return
-			}
+			c.JSON(utils.ErrorStatusCodes[utils.ErrProjectMemberNotFound], presenter.CreateErrorResponse(utils.ErrProjectMemberNotFound))
+			return
+
+		default:
+			c.JSON(utils.ErrorStatusCodes[utils.ErrProjectMemberNotFound], presenter.CreateErrorResponse(utils.ErrProjectMemberNotFound))
+			return
 		}
 
 		c.JSON(http.StatusOK, response.MessageResponse{Message: "successful"})
@@ -911,6 +944,18 @@ func UpdateProjectName(service services.ApplicationService) gin.HandlerFunc {
 	}
 }
 
+func findProjectMember(project *entities.Project, userID string) *entities.Member {
+	if project == nil {
+		return nil
+	}
+	for _, member := range project.Members {
+		if member != nil && member.UserID == userID {
+			return member
+		}
+	}
+	return nil
+}
+
 // UpdateMemberRole 		godoc
 //
 //	@Summary		Update member role.
@@ -934,6 +979,10 @@ func UpdateMemberRole(service services.ApplicationService) gin.HandlerFunc {
 			c.JSON(utils.ErrorStatusCodes[utils.ErrInvalidRequest], presenter.CreateErrorResponse(utils.ErrInvalidRequest))
 			return
 		}
+		if member.UserID == "" {
+			c.JSON(utils.ErrorStatusCodes[utils.ErrInvalidRequest], presenter.CreateErrorResponse(utils.ErrInvalidRequest))
+			return
+		}
 
 		// Validating member role
 		if member.Role == nil || (*member.Role != entities.RoleExecutor && *member.Role != entities.RoleViewer && *member.Role != entities.RoleOwner && *member.Role != entities.RoleEditor) {
@@ -941,7 +990,7 @@ func UpdateMemberRole(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		err = validations.RbacValidator(c.MustGet("uid").(string),
+		project, err := validations.ValidateProjectAccess(c.MustGet("uid").(string),
 			member.ProjectID,
 			validations.MutationRbacRules["updateMemberRole"],
 			string(entities.AcceptedInvitation),
@@ -953,16 +1002,25 @@ func UpdateMemberRole(service services.ApplicationService) gin.HandlerFunc {
 			return
 		}
 
-		uid := c.MustGet("uid").(string)
-		if uid == member.UserID {
-			c.JSON(http.StatusBadRequest, gin.H{"message": "User cannot change their own role."})
+		targetMember := findProjectMember(project, member.UserID)
+		if targetMember == nil || targetMember.Invitation != entities.AcceptedInvitation {
+			c.JSON(utils.ErrorStatusCodes[utils.ErrProjectMemberNotFound], presenter.CreateErrorResponse(utils.ErrProjectMemberNotFound))
 			return
 		}
 
-		err = service.UpdateMemberRole(member.ProjectID, member.UserID, member.Role)
+		if targetMember.Role == *member.Role {
+			c.JSON(http.StatusOK, response.MessageResponse{Message: "successful"})
+			return
+		}
+
+		if *member.Role != entities.RoleOwner && isLastActiveOwner(project, member.UserID) {
+			c.JSON(utils.ErrorStatusCodes[utils.ErrLastProjectOwner], presenter.CreateErrorResponse(utils.ErrLastProjectOwner))
+			return
+		}
+
+		err = service.UpdateMemberRole(project.ID, targetMember.UserID, member.Role)
 		if err != nil {
-			log.Error(err)
-			c.JSON(utils.ErrorStatusCodes[utils.ErrServerError], presenter.CreateErrorResponse(utils.ErrServerError))
+			handleMembershipMutationError(c, err)
 			return
 		}
 
