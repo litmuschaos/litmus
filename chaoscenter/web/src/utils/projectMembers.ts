@@ -1,18 +1,11 @@
 import type { ProjectMember } from '@api/auth';
 import { PermissionGroup } from '@models';
 
-export function isActiveAcceptedOwner(member: ProjectMember | undefined): boolean {
-  if (!member) return false;
-  if (member.role !== PermissionGroup.OWNER || member.invitation !== 'Accepted') {
-    return false;
-  }
-  return !member.deactivatedAt || member.deactivatedAt === 0;
-}
+export const isActiveAcceptedOwner = (member?: ProjectMember): boolean =>
+  member?.role === PermissionGroup.OWNER && member.invitation === 'Accepted' && !member.deactivatedAt;
 
-export function countActiveAcceptedOwners(members: ProjectMember[] | undefined): number {
-  if (!members) return 0;
-  return members.filter(isActiveAcceptedOwner).length;
-}
+export const countActiveAcceptedOwners = (members?: ProjectMember[]): number =>
+  (members ?? []).filter(isActiveAcceptedOwner).length;
 
 interface AuthErrorPayload {
   errorDescription?: string;
@@ -20,7 +13,7 @@ interface AuthErrorPayload {
   error?: string;
 }
 
-export function getAuthErrorMessage(err: unknown, fallback: string): string {
+export const getAuthErrorMessage = (err: unknown, fallback: string): string => {
   if (typeof err === 'string' && err.trim() !== '') {
     return err;
   }
@@ -31,4 +24,4 @@ export function getAuthErrorMessage(err: unknown, fallback: string): string {
     if (payload.error) return payload.error;
   }
   return fallback;
-}
+};

@@ -16,10 +16,12 @@ import RbacMenuItem from '@components/RbacMenuItem';
 import DarkPopover from '@components/DarkPopover';
 import LeaveProjectController from '@controllers/LeaveProject';
 import RemoveMemberController from '@controllers/RemoveMember/RemoveMember';
-import UpdateMemberRoleController from '@controllers/UpdateMemberRole';
+import { UpdateMemberRoleController } from '@controllers/UpdateMemberRole';
 import Loader from '@components/Loader';
 import { MemberEmail, MemberName, MemberPermission } from './ActiveMembersListColumns';
 import css from './ProjectMember.module.scss';
+
+const HOVER_CLOSE_DELAY_MS = 50;
 
 interface DisabledActionMenuItemProps {
   icon: IconName;
@@ -27,13 +29,13 @@ interface DisabledActionMenuItemProps {
   reason: string;
 }
 
-function DisabledActionMenuItem({ icon, text, reason }: DisabledActionMenuItemProps): React.ReactElement {
+const DisabledActionMenuItem = ({ icon, text, reason }: DisabledActionMenuItemProps): React.ReactElement => {
   return (
     <DarkPopover
       openOnTargetFocus={false}
       fill
       usePortal
-      hoverCloseDelay={50}
+      hoverCloseDelay={HOVER_CLOSE_DELAY_MS}
       interactionKind={PopoverInteractionKind.HOVER}
       content={
         <Layout.Vertical padding="small" style={{ maxWidth: 260 }}>
@@ -48,7 +50,7 @@ function DisabledActionMenuItem({ icon, text, reason }: DisabledActionMenuItemPr
       </div>
     </DarkPopover>
   );
-}
+};
 
 interface ActiveMembersTableViewProps {
   activeMembers: ProjectMember[] | undefined;
@@ -69,8 +71,8 @@ export default function ActiveMembersTableView({
   const accountScopedPaths = useRouteWithBaseUrl('account');
   const activeOwnerCount = useMemo(() => countActiveAcceptedOwners(activeMembers), [activeMembers]);
 
-  const envColumns: Column<ProjectMember>[] = useMemo(
-    () => [
+  const envColumns = useMemo<Column<ProjectMember>[]>(() => {
+    return [
       {
         Header: getString('members').toUpperCase(),
         id: 'username',
@@ -206,10 +208,9 @@ export default function ActiveMembersTableView({
           );
         }
       }
-    ],
+    ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeOwnerCount, currentUserInfo?.ID, projectID]
-  );
+  }, [accountScopedPaths, activeOwnerCount, currentUserInfo?.ID, getMembersRefetch, history, projectID]);
   return (
     <Layout.Vertical height={'100%'} padding="medium">
       <Text font={{ variation: FontVariation.H6 }}>

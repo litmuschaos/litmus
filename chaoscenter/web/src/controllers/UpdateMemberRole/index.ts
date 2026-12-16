@@ -1,3 +1,1 @@
-import UpdateMemberRoleController from './UpdateMemberRole';
-
-export default UpdateMemberRoleController;
+export { UpdateMemberRoleController } from './UpdateMemberRole';

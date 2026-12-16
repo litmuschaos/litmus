@@ -7,6 +7,10 @@ import type { ProjectMember, UpdateMemberRoleMutationProps, UpdateMemberRoleOkRe
 import { PermissionGroup } from '@models';
 import { useStrings } from '@strings';
 
+const CLOSE_ICON_SIZE = 18;
+const ROLES = [PermissionGroup.OWNER, PermissionGroup.EDITOR, PermissionGroup.Executor, PermissionGroup.VIEWER];
+const ROLE_LABELS = { Editor: 'Editor', Executor: 'Executor', Owner: 'owner', Viewer: 'viewer' } as const;
+
 export interface UpdateMemberRoleViewProps {
   projectID: string;
   userID: string;
@@ -22,24 +26,19 @@ export interface UpdateMemberRoleViewProps {
   handleClose: () => void;
 }
 
-export default function UpdateMemberRoleView(props: UpdateMemberRoleViewProps): React.ReactElement {
+export const UpdateMemberRoleView = (props: UpdateMemberRoleViewProps): React.ReactElement => {
   const { projectID, userID, username, currentRole, updateMemberRoleMutation, updateMemberRoleLoading, handleClose } =
     props;
   const { getString } = useStrings();
   const [selectedRole, setSelectedRole] = React.useState<ProjectMember['role']>(currentRole);
 
-  const roleOptions: SelectOption[] = [
-    { label: getString('owner'), value: PermissionGroup.OWNER },
-    { label: getString('Editor'), value: PermissionGroup.EDITOR },
-    { label: getString('Executor'), value: PermissionGroup.Executor },
-    { label: getString('viewer'), value: PermissionGroup.VIEWER }
-  ];
+  const roleOptions: SelectOption[] = ROLES.map(value => ({ label: getString(ROLE_LABELS[value]), value }));
 
   return (
     <Layout.Vertical padding="medium" style={{ gap: '1rem' }}>
       <Layout.Horizontal flex={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <Text font={{ variation: FontVariation.H4 }}>{getString('editRole')}</Text>
-        <Icon name="cross" style={{ cursor: 'pointer' }} size={18} onClick={() => handleClose()} />
+        <Icon name="cross" style={{ cursor: 'pointer' }} size={CLOSE_ICON_SIZE} onClick={() => handleClose()} />
       </Layout.Horizontal>
       <Text font={{ variation: FontVariation.BODY }}>{getString('editRoleDescription', { username })}</Text>
       <DropDown
@@ -54,18 +53,10 @@ export default function UpdateMemberRoleView(props: UpdateMemberRoleViewProps): 
           text={getString('confirm')}
           loading={updateMemberRoleLoading}
           disabled={selectedRole === currentRole || updateMemberRoleLoading}
-          onClick={() =>
-            updateMemberRoleMutation({
-              body: {
-                projectID,
-                userID,
-                role: selectedRole
-              }
-            })
-          }
+          onClick={() => updateMemberRoleMutation({ body: { projectID, role: selectedRole, userID } })}
         />
         <Button variation={ButtonVariation.TERTIARY} text={getString('cancel')} onClick={() => handleClose()} />
       </Layout.Horizontal>
     </Layout.Vertical>
   );
-}
+};
