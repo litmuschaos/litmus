@@ -348,7 +348,7 @@ func (r repository) UpdateProjectState(ctx context.Context, userID string, deact
 		},
 	})
 
-	filter := bson.D{{}}
+	filter := bson.D{{Key: "members.user_id", Value: userID}}
 	update := bson.D{
 		{"$set", bson.D{
 			{"members.$[elem].deactivated_at", deactivateTime},
