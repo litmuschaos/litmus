@@ -348,7 +348,7 @@ func (r repository) UpdateProjectState(ctx context.Context, userID string, deact
 		},
 	})
 
-	filter := bson.D{{}}
+	filter := bson.D{{Key: "members.user_id", Value: userID}}
 	update := bson.D{
 		{"$set", bson.D{
 			{"members.$[elem].deactivated_at", deactivateTime},
@@ -361,15 +361,22 @@ func (r repository) UpdateProjectState(ctx context.Context, userID string, deact
 		return err
 	}
 
-	filter = bson.D{
-		{"members", bson.D{
-			{"$elemMatch", bson.D{
-				{"user_id", userID},
-				{"role", bson.D{
-					{"$eq", entities.RoleOwner},
-				}},
-			}},
-		}}}
+	targetOwner := bson.D{
+		{Key: "user_id", Value: userID},
+		{Key: "role", Value: bson.D{{Key: "$eq", Value: entities.RoleOwner}}},
+		{Key: "invitation", Value: entities.AcceptedInvitation},
+	}
+	ownerFilter := bson.M{"$elemMatch": targetOwner}
+	if isDeactivate {
+		// The timestamp update above already excludes the target from active Owners.
+		activeOwner := bson.D{
+			{Key: "role", Value: entities.RoleOwner},
+			{Key: "invitation", Value: entities.AcceptedInvitation},
+			{Key: "deactivated_at", Value: bson.D{{Key: "$in", Value: bson.A{nil, int64(0)}}}},
+		}
+		ownerFilter["$not"] = bson.D{{Key: "$elemMatch", Value: activeOwner}}
+	}
+	filter = bson.D{{Key: "members", Value: ownerFilter}}
 
 	update = bson.D{
 		{"$set", bson.D{
