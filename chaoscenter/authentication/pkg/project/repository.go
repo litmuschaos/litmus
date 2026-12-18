@@ -368,6 +368,7 @@ func (r repository) UpdateProjectState(ctx context.Context, userID string, deact
 				{"role", bson.D{
 					{"$eq", entities.RoleOwner},
 				}},
+				{Key: "invitation", Value: entities.AcceptedInvitation},
 			}},
 		}}}
 
