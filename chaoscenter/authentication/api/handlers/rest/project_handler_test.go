@@ -1,6 +1,7 @@
 package rest_test
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -429,4 +430,32 @@ func TestGetProjectStats(t *testing.T) {
 		assert.Contains(t, w.Body.String(), "test-project")
 		service.AssertExpectations(t)
 	})
+}
+
+func TestListInvitationsReportsTheCallerRole(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	owner := &entities.Member{UserID: "ownerID", Name: "Project Owner", Role: entities.RoleOwner, Invitation: entities.AcceptedInvitation}
+	invitee := &entities.Member{UserID: "testUserID", Name: "Invitee", Role: entities.RoleOwner, Invitation: entities.PendingInvitation}
+
+	w := httptest.NewRecorder()
+	ctx := GetTestGinContext(w)
+	ctx.Set("uid", "testUserID")
+	ctx.Params = gin.Params{{Key: "invitation_state", Value: string(entities.PendingInvitation)}}
+
+	service := new(mocks.MockedApplicationService)
+	service.On("ListInvitations", "testUserID", entities.PendingInvitation).Return([]*entities.Project{
+		{ID: "testProjectID", Name: "Test Project", Members: []*entities.Member{owner, invitee}},
+	}, nil)
+	rest.ListInvitations(service)(ctx)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var res struct {
+		Data []entities.ListInvitationResponse `json:"data"`
+	}
+	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &res))
+	if assert.Len(t, res.Data, 1) {
+		assert.Equal(t, "ownerID", res.Data[0].ProjectOwner.UserID)
+		assert.Equal(t, entities.RoleOwner, res.Data[0].InvitationRole)
+	}
 }
