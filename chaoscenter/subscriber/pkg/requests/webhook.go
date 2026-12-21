@@ -1,14 +1,18 @@
 package requests
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
 
+	"subscriber/pkg/events"
 	"subscriber/pkg/types"
 
+	yaml_converter "github.com/ghodss/yaml"
 	"github.com/gorilla/websocket"
 	"github.com/sirupsen/logrus"
 )
@@ -147,8 +151,14 @@ func (req *subscriberRequests) RequestProcessor(infraData map[string]string, r t
 		logrus.Print("Log Request: ", r.Payload.Data.InfraConnect.Action.ExternalData)
 		req.subscriberK8s.SendPodLogs(infraData, podRequest)
 	} else if strings.Index("create update delete get", strings.ToLower(r.Payload.Data.InfraConnect.Action.RequestType)) >= 0 {
-		_, err := req.subscriberK8s.AgentOperations(r.Payload.Data.InfraConnect.Action)
+		action := r.Payload.Data.InfraConnect.Action
+		_, err := req.subscriberK8s.AgentOperations(action)
 		if err != nil {
+			if strings.EqualFold(action.RequestType, "create") {
+				if reportErr := req.reportCreateFailure(infraData, action, err); reportErr != nil {
+					logrus.WithError(reportErr).Error("Error reporting manifest creation failure")
+				}
+			}
 			return errors.New("error performing infra operation: " + err.Error())
 		}
 	} else if strings.Index("workflow_delete workflow_run_delete workflow_run_stop ", strings.ToLower(r.Payload.Data.InfraConnect.Action.RequestType)) >= 0 {
@@ -160,4 +170,55 @@ func (req *subscriberRequests) RequestProcessor(infraData map[string]string, r t
 	}
 
 	return nil
+}
+
+func (req *subscriberRequests) reportCreateFailure(infraData map[string]string, action types.Action, opErr error) error {
+	var manifest struct {
+		Kind     string `json:"kind"`
+		Metadata struct {
+			Name      string            `json:"name"`
+			Namespace string            `json:"namespace"`
+			Labels    map[string]string `json:"labels"`
+		} `json:"metadata"`
+	}
+	if err := yaml_converter.Unmarshal([]byte(action.K8SManifest), &manifest); err != nil {
+		return nil
+	}
+	workflowID := manifest.Metadata.Labels["workflow_id"]
+	if !strings.EqualFold(manifest.Kind, "workflow") || workflowID == "" {
+		return nil
+	}
+	now := time.Now()
+	nowStr := events.StrConvTime(now.Unix())
+	uid := action.RequestID
+	if uid == "" {
+		uid = fmt.Sprintf("create-failed-%s-%d", manifest.Metadata.Name, now.UnixNano())
+	}
+	ns := manifest.Metadata.Namespace
+	if ns == "" {
+		ns = action.Namespace
+	}
+	var notifyID *string
+	if id := manifest.Metadata.Labels["notify_id"]; id != "" {
+		notifyID = &id
+	}
+	event := types.WorkflowEvent{
+		WorkflowType:      "events",
+		WorkflowID:        workflowID,
+		RevisionID:        manifest.Metadata.Labels["revision_id"],
+		NotifyID:          notifyID,
+		EventType:         "ADD",
+		UID:               uid,
+		Namespace:         ns,
+		Name:              manifest.Metadata.Name,
+		CreationTimestamp: nowStr,
+		Phase:             string(types.Error),
+		Message:           opErr.Error(),
+		StartedAt:         nowStr,
+		FinishedAt:        nowStr,
+		Nodes:             map[string]types.Node{},
+		UpdatedBy:         base64.RawURLEncoding.EncodeToString([]byte(action.Username)),
+	}
+	_, err := req.subscriberEvents.SendWorkflowUpdates(infraData, event)
+	return err
 }
