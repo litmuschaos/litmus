@@ -307,10 +307,10 @@ func ListInvitations(service services.ApplicationService) gin.HandlerFunc {
 			inviteRes.ProjectName = project.Name
 			inviteRes.ProjectID = project.ID
 			for _, member := range project.Members {
-				if member.Role == entities.RoleOwner {
-					inviteRes.ProjectOwner = *member
-				} else {
+				if member.UserID == uID {
 					inviteRes.InvitationRole = member.Role
+				} else if member.Role == entities.RoleOwner {
+					inviteRes.ProjectOwner = *member
 				}
 			}
 			res = append(res, inviteRes)
