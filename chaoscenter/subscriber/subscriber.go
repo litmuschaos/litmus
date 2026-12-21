@@ -145,7 +145,7 @@ func main() {
 	subscriberEvents := events.NewSubscriberEventsOperator(subscriberGraphql, subscriberK8s)
 	subscriberUtils := utils.NewSubscriberUtils(subscriberEvents, subscriberK8s)
 	subscriberEventOperations := events.NewSubscriberEventsOperator(subscriberGraphql, subscriberK8s)
-	subscriberRequests := requests.NewSubscriberRequests(subscriberK8s, subscriberUtils)
+	subscriberRequests := requests.NewSubscriberRequests(subscriberK8s, subscriberUtils, subscriberEvents)
 	//start events event watcher
 
 	subscriberEventOperations.WorkflowEventWatcher(stopCh, stream, infraData)

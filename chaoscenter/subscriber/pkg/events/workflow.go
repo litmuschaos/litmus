@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"sync"
 	"time"
 
 	"subscriber/pkg/types"
@@ -23,7 +24,10 @@ const (
 	resyncPeriod time.Duration = 0
 )
 
-var eventMap map[string]types.WorkflowEvent
+var (
+	eventMap   map[string]types.WorkflowEvent
+	eventMapMu sync.Mutex
+)
 
 func init() {
 	eventMap = make(map[string]types.WorkflowEvent)
@@ -212,6 +216,7 @@ func (ev *subscriberEvents) WorkflowEventHandler(oldObj, workflowObj *v1alpha1.W
 
 // SendWorkflowUpdates generates graphql mutation to send events updates to graphql server
 func (ev *subscriberEvents) SendWorkflowUpdates(infraData map[string]string, event types.WorkflowEvent) (string, error) {
+	eventMapMu.Lock()
 	if wfEvent, ok := eventMap[event.UID]; ok {
 		for key, node := range wfEvent.Nodes {
 			if node.Type == "ChaosEngine" && node.ChaosExp != nil && event.Nodes[key].ChaosExp == nil {
@@ -231,6 +236,7 @@ func (ev *subscriberEvents) SendWorkflowUpdates(infraData map[string]string, eve
 			}
 		}
 	}
+	eventMapMu.Unlock()
 	// Setting up the experiment status
 	// based on different probes results
 	// present in the experiment
@@ -240,7 +246,9 @@ func (ev *subscriberEvents) SendWorkflowUpdates(infraData map[string]string, eve
 	}
 	event.Phase = status
 
+	eventMapMu.Lock()
 	eventMap[event.UID] = event
+	eventMapMu.Unlock()
 
 	// generate graphql payload
 	payload, err := ev.GenerateWorkflowPayload(infraData["INFRA_ID"], infraData["ACCESS_KEY"], infraData["VERSION"], "false", event)
@@ -250,7 +258,12 @@ func (ev *subscriberEvents) SendWorkflowUpdates(infraData map[string]string, eve
 
 	if event.FinishedAt != "" {
 		payload, err = ev.GenerateWorkflowPayload(infraData["INFRA_ID"], infraData["ACCESS_KEY"], infraData["VERSION"], "true", event)
+		if err != nil {
+			return "", errors.New("Error while generating graphql payload from the workflow event" + err.Error())
+		}
+		eventMapMu.Lock()
 		delete(eventMap, event.UID)
+		eventMapMu.Unlock()
 	}
 
 	body, err := ev.gqlSubscriberServer.SendRequest(infraData["SERVER_ADDR"], payload)
