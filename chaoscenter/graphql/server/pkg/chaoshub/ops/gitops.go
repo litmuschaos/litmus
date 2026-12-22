@@ -9,6 +9,7 @@ import (
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/utils"
 
 	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/protocol/packp/capability"
 	"github.com/go-git/go-git/v5/plumbing/transport"
@@ -230,9 +231,13 @@ func GitPlainOpen(repoPath string) error {
 
 // GitPull updates the repository in provided Path
 func (c ChaosHubConfig) GitPull() error {
-	_, workTree, plumbingRef, err := c.setterRepositoryWorktreeReference()
+	repository, workTree, plumbingRef, err := c.setterRepositoryWorktreeReference()
 	if err != nil {
 		return err
+	}
+	// cloning a tag leaves HEAD detached, and there is no branch to pull
+	if !plumbingRef.Name().IsBranch() {
+		return c.gitSyncTag(repository, workTree)
 	}
 	var referenceName plumbing.ReferenceName
 	referenceName = plumbing.NewBranchReferenceName(c.Branch)
@@ -255,6 +260,31 @@ func (c ChaosHubConfig) GitPull() error {
 		return err
 	}
 	return nil
+}
+
+// gitSyncTag fetches the hub's tag, which may have moved, and checks it out
+func (c ChaosHubConfig) gitSyncTag(repository *git.Repository, workTree *git.Worktree) error {
+	tag := plumbing.NewTagReferenceName(c.Branch)
+	options := &git.FetchOptions{
+		RemoteName: c.RemoteName,
+		RefSpecs:   []config.RefSpec{config.RefSpec("+" + tag + ":" + tag)},
+	}
+	if c.IsPrivate {
+		auth, err := c.generateAuthMethod()
+		if err != nil {
+			return err
+		}
+		options.Auth = auth
+	}
+	if err := repository.Fetch(options); err != nil && err != git.NoErrAlreadyUpToDate {
+		return err
+	}
+	// resolves annotated tags to their commit
+	hash, err := repository.ResolveRevision(plumbing.Revision(tag))
+	if err != nil {
+		return err
+	}
+	return workTree.Checkout(&git.CheckoutOptions{Hash: *hash, Force: true})
 }
 
 // gitPullPrivateRepo updates the repository of private hubs
