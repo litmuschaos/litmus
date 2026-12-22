@@ -197,6 +197,9 @@ func AddK8SProbeProperties(newProbe *dbSchemaProbe.Probe, request model.ProbeReq
 	// PROM Probe -> EvaluationTimeout
 	newProbe.K8SProperties.EvaluationTimeout = request.K8sProperties.EvaluationTimeout
 
+	// K8S Probe -> InitialDelay
+	newProbe.K8SProperties.InitialDelay = request.K8sProperties.InitialDelay
+
 	// K8S Probe -> StopOnFailureEnabled
 	newProbe.K8SProperties.StopOnFailure = request.K8sProperties.StopOnFailure
 
@@ -556,6 +559,7 @@ func ProbeInputsToProbeRequestConverter(probeInputs v1alpha1.ProbeAttributes) (m
 			Retry:                &probeInputs.RunProperties.Retry,
 			ProbePollingInterval: &probeInputs.RunProperties.ProbePollingInterval,
 			EvaluationTimeout:    &probeInputs.RunProperties.EvaluationTimeout,
+			InitialDelay:         &probeInputs.RunProperties.InitialDelay,
 			StopOnFailure:        &probeInputs.RunProperties.StopOnFailure,
 			Group:                &probeInputs.K8sProbeInputs.Group,
 			ResourceNames:        &probeInputs.K8sProbeInputs.ResourceNames,
