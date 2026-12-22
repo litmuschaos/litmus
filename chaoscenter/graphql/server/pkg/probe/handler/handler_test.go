@@ -206,3 +206,23 @@ func TestGetProbeReference_ProbeNotFound(t *testing.T) {
 	assert.Nil(t, resp)
 	mockOp.AssertExpectations(t)
 }
+
+func TestGenerateProbeManifest_HTTPProbeKeepsInitialDelay(t *testing.T) {
+	svc := &probeService{}
+	initialDelay := "30s"
+
+	manifest, err := svc.GenerateProbeManifest(&model.Probe{
+		Name: "http-probe",
+		Type: model.ProbeTypeHTTPProbe,
+		KubernetesHTTPProperties: &model.KubernetesHTTPProbe{
+			ProbeTimeout: "5s",
+			Interval:     "2s",
+			InitialDelay: &initialDelay,
+			URL:          "http://localhost",
+			Method:       &model.Method{Get: &model.Get{Criteria: "==", ResponseCode: "200"}},
+		},
+	}, model.ModeSot)
+
+	assert.NoError(t, err)
+	assert.Contains(t, manifest, `"initialDelay":"30s"`)
+}
