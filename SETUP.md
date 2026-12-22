@@ -31,6 +31,7 @@ cd <your-repository-folder>
 ```powershell
 cd <path-to-forked-litmus-repo>
 .\scripts\start-dev.ps1
+```
 #### If you get execution policy errors
 
 Run the following in PowerShell (no admin required for Process scope):
