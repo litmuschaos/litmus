@@ -206,3 +206,22 @@ func TestGetProbeReference_ProbeNotFound(t *testing.T) {
 	assert.Nil(t, resp)
 	mockOp.AssertExpectations(t)
 }
+
+func TestGenerateProbeManifest_K8sProbeKeepsResourceNames(t *testing.T) {
+	svc := &probeService{}
+	resourceNames := "pod-1,pod-2"
+
+	manifest, err := svc.GenerateProbeManifest(&model.Probe{
+		Name: "k8s-probe",
+		Type: model.ProbeTypeK8sProbe,
+		K8sProperties: &model.K8SProbe{
+			Version:       "v1",
+			Resource:      "pods",
+			Operation:     "delete",
+			ResourceNames: &resourceNames,
+		},
+	}, model.ModeSot)
+
+	assert.NoError(t, err)
+	assert.Contains(t, manifest, `"resourceNames":"pod-1,pod-2"`)
+}
