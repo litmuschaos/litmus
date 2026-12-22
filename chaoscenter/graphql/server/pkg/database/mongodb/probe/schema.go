@@ -193,18 +193,9 @@ func (probe *Probe) GetOutputProbe() *model.Probe {
 				probeResponse.KubernetesHTTPProperties.Method.Post = &model.Post{
 					Criteria:     probe.KubernetesHTTPProperties.Method.POST.Criteria,
 					ResponseCode: probe.KubernetesHTTPProperties.Method.POST.ResponseCode,
-				}
-
-				if probeResponse.KubernetesHTTPProperties.Method.Post.ContentType != nil {
-					probeResponse.KubernetesHTTPProperties.Method.Post.ContentType = probe.KubernetesHTTPProperties.Method.POST.ContentType
-				}
-
-				if probeResponse.KubernetesHTTPProperties.Method.Post.Body != nil {
-					probeResponse.KubernetesHTTPProperties.Method.Post.Body = probe.KubernetesHTTPProperties.Method.POST.Body
-				}
-
-				if probeResponse.KubernetesHTTPProperties.Method.Post.BodyPath != nil {
-					probeResponse.KubernetesHTTPProperties.Method.Post.BodyPath = probe.KubernetesHTTPProperties.Method.POST.BodyPath
+					ContentType:  probe.KubernetesHTTPProperties.Method.POST.ContentType,
+					Body:         probe.KubernetesHTTPProperties.Method.POST.Body,
+					BodyPath:     probe.KubernetesHTTPProperties.Method.POST.BodyPath,
 				}
 			}
 		} else if model.ProbeType(probe.Type) == model.ProbeTypeCmdProbe {
