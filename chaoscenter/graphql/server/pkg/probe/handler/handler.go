@@ -1252,6 +1252,10 @@ func (p *probeService) GenerateProbeManifest(probe *model.Probe, mode model.Mode
 			_probe.K8sProbeInputs.Namespace = *probe.K8sProperties.Namespace
 		}
 
+		if probe.K8sProperties.ResourceNames != nil {
+			_probe.K8sProbeInputs.ResourceNames = *probe.K8sProperties.ResourceNames
+		}
+
 		if probe.K8sProperties.FieldSelector != nil {
 			_probe.K8sProbeInputs.FieldSelector = *probe.K8sProperties.FieldSelector
 		}
