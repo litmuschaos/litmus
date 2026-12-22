@@ -1104,6 +1104,10 @@ func (p *probeService) GenerateProbeManifest(probe *model.Probe, mode model.Mode
 			_probe.RunProperties.EvaluationTimeout = *probe.KubernetesHTTPProperties.EvaluationTimeout
 		}
 
+		if probe.KubernetesHTTPProperties.InitialDelay != nil {
+			_probe.RunProperties.InitialDelay = *probe.KubernetesHTTPProperties.InitialDelay
+		}
+
 		if probe.KubernetesHTTPProperties.StopOnFailure != nil {
 			_probe.RunProperties.StopOnFailure = *probe.KubernetesHTTPProperties.StopOnFailure
 		}
