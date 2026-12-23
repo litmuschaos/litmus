@@ -90,3 +90,33 @@ func TestConditionChecker_NumericGreaterThan(t *testing.T) {
 		})
 	}
 }
+
+func TestConditionChecker_ListAndObjectValues(t *testing.T) {
+	list := func(images ...interface{}) interface{} { return map[string]interface{}{"key": images} }
+	object := func(v string) interface{} {
+		return map[string]interface{}{"key": map[string]interface{}{"app": v}}
+	}
+	tests := []struct {
+		name    string
+		newData interface{}
+		oldData interface{}
+		want    bool
+	}{
+		{name: "list changed", newData: list("nginx:2"), oldData: list("nginx:1"), want: true},
+		{name: "list unchanged", newData: list("nginx:1"), oldData: list("nginx:1"), want: false},
+		{name: "object changed", newData: object("b"), oldData: object("a"), want: true},
+		{name: "object unchanged", newData: object("a"), oldData: object("a"), want: false},
+	}
+	for _, conditionType := range []string{"and", "or"} {
+		for _, tt := range tests {
+			t.Run(conditionType+" "+tt.name, func(t *testing.T) {
+				var etp litmuschaosv1.EventTrackerPolicy
+				etp.Spec.ConditionType = conditionType
+				etp.Spec.Conditions = []litmuschaosv1.Condition{{Key: "key", Operator: "Change"}}
+				if got := conditionChecker(etp, tt.newData, tt.oldData); got != tt.want {
+					t.Errorf("conditionChecker() = %v, want %v", got, tt.want)
+				}
+			})
+		}
+	}
+}
