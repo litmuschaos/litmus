@@ -23,6 +23,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"net/http"
+	"reflect"
 	"strings"
 	"time"
 
@@ -97,7 +98,7 @@ func conditionChecker(etp litmuschaosv1.EventTrackerPolicy, newData interface{},
 				return false
 			}
 
-			if newDataResult != oldDataResult {
+			if !reflect.DeepEqual(newDataResult, oldDataResult) {
 				if condition.Operator == "Change" {
 					finalResult = true
 				} else {
@@ -124,7 +125,7 @@ func conditionChecker(etp litmuschaosv1.EventTrackerPolicy, newData interface{},
 				return false
 			}
 
-			if newDataResult != oldDataResult {
+			if !reflect.DeepEqual(newDataResult, oldDataResult) {
 				if condition.Operator == "Change" {
 					finalResult = true
 				} else {
