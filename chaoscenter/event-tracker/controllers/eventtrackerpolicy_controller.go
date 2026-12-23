@@ -40,9 +40,12 @@ type EventTrackerPolicyReconciler struct {
 	Scheme *runtime.Scheme
 }
 
+// gitOpsDisabledResponse is what the GraphQL server answers when GitOps is not enabled for the project
+const gitOpsDisabledResponse = "GitOps Disabled"
+
 type apiResponse struct {
 	Data struct {
-		GitopsNotifer string `json:"gitopsNotifer"`
+		GitopsNotifier string `json:"gitopsNotifier"`
 	} `json:"data"`
 }
 
@@ -116,7 +119,7 @@ func (r *EventTrackerPolicyReconciler) Reconcile(ctx context.Context, req ctrl.R
 			continue
 		}
 
-		if res.Data.GitopsNotifer == "Gitops Disabled" {
+		if res.Data.GitopsNotifier == gitOpsDisabledResponse {
 			logrus.Infof("gitops disabled for experiment %s; releasing claim", experimentID)
 			toRevert = append(toRevert, experimentID)
 			continue
