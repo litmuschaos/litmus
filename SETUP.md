@@ -12,6 +12,7 @@ Install the following tools:
 - Go
 - Node.js
 - yarn
+- Docker (must be running)
 - PowerShell (Windows)
 - Terminal / Bash (macOS & Linux)
 

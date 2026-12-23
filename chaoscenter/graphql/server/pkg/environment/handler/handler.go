@@ -92,9 +92,12 @@ func (e *EnvironmentService) UpdateEnvironment(ctx context.Context, projectID st
 		{"is_removed", false},
 	}
 
-	_, err := e.EnvironmentOperator.GetEnvironments(context.TODO(), query)
+	envs, err := e.EnvironmentOperator.GetEnvironments(context.TODO(), query)
 	if err != nil {
 		return "couldn't update environment", err
+	}
+	if len(envs) == 0 {
+		return "couldn't update environment", errors.New("environment not found")
 	}
 
 	updateQuery := bson.D{}
