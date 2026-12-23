@@ -149,3 +149,21 @@ func TestDeleteEnvironment(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateEnvironment_NotFound(t *testing.T) {
+	cursor, err := mongo.NewCursorFromDocuments([]interface{}{}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mongoOperator := new(dbMocks.MongoOperator)
+	mongoOperator.On("List", mock.Anything, mock.Anything, mock.Anything).Return(cursor, nil)
+	mongoOperator.On("UpdateMany", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(&mongo.UpdateResult{}, nil)
+	service := handler.NewEnvironmentService(dbOperationsEnvironment.NewEnvironmentOperator(mongoOperator))
+
+	_, err = service.UpdateEnvironment(context.Background(), "testProject", &model.UpdateEnvironmentRequest{EnvironmentID: "missing"}, "testUser")
+	if err == nil {
+		t.Error("UpdateEnvironment() returned no error for a missing environment")
+	}
+	mongoOperator.AssertNotCalled(t, "UpdateMany", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
