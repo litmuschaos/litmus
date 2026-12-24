@@ -1102,6 +1102,7 @@ export class KubernetesYamlService extends ExperimentYamlService {
     manifest.spec.components = {
       ...manifest.spec.components,
       runner: {
+        ...manifest.spec.components?.runner,
         runnerAnnotation: {
           ...annotations
         }
