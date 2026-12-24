@@ -1003,7 +1003,7 @@ export class KubernetesYamlService extends ExperimentYamlService {
       };
     });
 
-    if (chaosEngine.spec?.experiments?.[0].spec.components) {
+    if (chaosEngine.spec?.experiments?.[0].spec) {
       chaosEngine.spec.experiments[0].spec.components = {
         ...chaosEngine.spec.experiments[0].spec.components,
         env: envs
