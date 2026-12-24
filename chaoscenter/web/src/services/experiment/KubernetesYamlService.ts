@@ -330,6 +330,9 @@ export class KubernetesYamlService extends ExperimentYamlService {
       experiment.unsavedChanges = true;
       const [, , spec] = this.getTemplatesAndSteps(experiment?.manifest as KubernetesExperimentManifest);
 
+      // nothing was added here, so leave what the ChaosEngines define themselves
+      if (remove && !spec?.nodeSelector) return;
+
       if (spec && !remove) {
         spec.nodeSelector = { [nodeSelector.key]: nodeSelector.value };
       } else {
@@ -410,6 +413,9 @@ export class KubernetesYamlService extends ExperimentYamlService {
         operator: toleration.operator ? toleration.operator : 'Equal',
         value: toleration.value ?? ''
       };
+
+      // nothing was added here, so leave what the ChaosEngines define themselves
+      if (remove && !spec?.tolerations) return;
 
       if (spec && !remove) {
         spec.tolerations = [toleration];
