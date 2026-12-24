@@ -1,4 +1,4 @@
-import { merge } from 'lodash-es';
+import { mergeWith } from 'lodash-es';
 import {
   ChaosObjectStoreNameMap,
   ChaosIDB,
@@ -59,7 +59,9 @@ export abstract class ExperimentYamlService extends ChaosIDB {
           experiment.manifest.metadata.name = experimentDetails.name;
         }
       }
-      await store.put(merge(experiment, experimentDetails), key);
+      // lodash merges arrays by index, so replace them to let removed tags go away
+      const replaceArrays = (_: unknown, value: unknown): unknown => (Array.isArray(value) ? value : undefined);
+      await store.put(mergeWith(experiment, experimentDetails, replaceArrays), key);
       await tx.done;
     } catch (_) {
       this.handleIDBFailure();
