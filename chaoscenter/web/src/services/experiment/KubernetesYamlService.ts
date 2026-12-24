@@ -1,4 +1,5 @@
 import { parse } from 'yaml';
+import { isEqual } from 'lodash-es';
 import { ChaosObjectStoreNameMap, ChaosObjectStoresPrimaryKeys, Experiment, ImageRegistry } from '@db';
 import {
   ChaosEngine,
@@ -411,6 +412,9 @@ export class KubernetesYamlService extends ExperimentYamlService {
         value: toleration.value ?? ''
       };
 
+      // the entry this panel added to the ChaosEngines on its previous edit
+      const previousToleration = spec?.tolerations?.[0];
+
       if (spec && !remove) {
         spec.tolerations = [toleration];
       } else {
@@ -421,7 +425,7 @@ export class KubernetesYamlService extends ExperimentYamlService {
         if (template.inputs?.artifacts?.[0]?.raw?.data) {
           const chaosEngineCR = parse(template.inputs.artifacts[0].raw.data ?? '') as ChaosEngine;
           if (chaosEngineCR.kind === 'ChaosEngine') {
-            const updatedEngineCR = this.updateTolerationInChaosEngine(chaosEngineCR, toleration, remove);
+            const updatedEngineCR = this.updateTolerationInChaosEngine(chaosEngineCR, toleration, remove, previousToleration);
             template.inputs.artifacts[0].raw.data = yamlStringify(updatedEngineCR);
           }
         }
@@ -437,7 +441,8 @@ export class KubernetesYamlService extends ExperimentYamlService {
   private updateTolerationInChaosEngine(
     manifest: ChaosEngine | undefined,
     tolerations: WorkflowToleration,
-    remove: boolean
+    remove: boolean,
+    previousToleration?: WorkflowToleration
   ): ChaosEngine | undefined {
     if (!manifest?.spec) return;
 
@@ -462,7 +467,7 @@ export class KubernetesYamlService extends ExperimentYamlService {
       ...manifest.spec.components,
       runner: {
         ...manifest.spec.components?.runner,
-        tolerations: [...normalizedRunnerTols, tolerations]
+        tolerations: [...normalizedRunnerTols.filter(t => !isEqual(t, previousToleration)), tolerations]
       }
     };
 
@@ -475,7 +480,7 @@ export class KubernetesYamlService extends ExperimentYamlService {
 
     manifest.spec.experiments[0].spec.components = {
       ...manifest.spec.experiments[0].spec.components,
-      tolerations: [...normalizedExpTols, tolerations]
+      tolerations: [...normalizedExpTols.filter(t => !isEqual(t, previousToleration)), tolerations]
     };
 
     return manifest;
