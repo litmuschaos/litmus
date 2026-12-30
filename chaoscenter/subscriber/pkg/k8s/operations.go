@@ -42,7 +42,6 @@ type InfraComponents struct {
 var (
 	Ctx             = context.Background()
 	decUnstructured = yaml.NewDecodingSerializer(unstructured.UnstructuredJSONScheme)
-	dr              dynamic.ResourceInterface
 )
 
 func (k8s *k8sSubscriber) CheckComponentStatus(componentEnv string) error {
@@ -199,7 +198,7 @@ func (k8s *k8sSubscriber) AgentRegister(accessKey string) (bool, error) {
 	return true, nil
 }
 
-func applyRequest(requestType string, obj *unstructured.Unstructured) (*unstructured.Unstructured, error) {
+func applyRequest(dr dynamic.ResourceInterface, requestType string, obj *unstructured.Unstructured) (*unstructured.Unstructured, error) {
 	ctx := context.TODO()
 
 	logrus.Info("Applying request for kind: ", obj.GetKind(), ", resource name: ", obj.GetName(), ", and namespace: ", obj.GetNamespace())
@@ -333,6 +332,7 @@ func (k8s *k8sSubscriber) AgentOperations(infraAction pkgTypes.Action) (*unstruc
 		return nil, err
 	}
 	// Obtain REST interface for the GVR
+	var dr dynamic.ResourceInterface
 	if mapping.Scope.Name() == meta.RESTScopeNameNamespace {
 		// namespaced resources should specify the namespace
 		dr = dynamicClient.Resource(mapping.Resource).Namespace(infraAction.Namespace)
@@ -341,7 +341,7 @@ func (k8s *k8sSubscriber) AgentOperations(infraAction pkgTypes.Action) (*unstruc
 		dr = dynamicClient.Resource(mapping.Resource)
 	}
 
-	return applyRequest(infraAction.RequestType, obj)
+	return applyRequest(dr, infraAction.RequestType, obj)
 }
 
 func (k8s *k8sSubscriber) AgentConfirm(infraData map[string]string) ([]byte, error) {

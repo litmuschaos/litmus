@@ -104,12 +104,11 @@ func TestApplyRequest(t *testing.T) {
 
 	fakeDynamicClient := dynamicfake.NewSimpleDynamicClient(s, objToGet)
 
-	// The 'dr' (dynamic resource) variable needs to be set, just like in the real code
-	// We tell it to look for "pods" in the "litmus" namespace
-	dr = fakeDynamicClient.Resource(corev1.SchemeGroupVersion.WithResource("pods")).Namespace("litmus")
+	// Use a namespaced dynamic resource client, matching AgentOperations
+	dr := fakeDynamicClient.Resource(corev1.SchemeGroupVersion.WithResource("pods")).Namespace("litmus")
 
 	// 2. ACT: Call the 'get' operation
-	response, err := applyRequest("get", objToGet)
+	response, err := applyRequest(dr, "get", objToGet)
 
 	// 3. ASSERT: Check that we got our fake pod back
 	if err != nil {
@@ -144,11 +143,10 @@ func TestApplyRequest_Create(t *testing.T) {
 	s.AddKnownTypes(corev1.SchemeGroupVersion, &corev1.ConfigMap{})
 	fakeDynamicClient := dynamicfake.NewSimpleDynamicClient(s)
 
-	// Set the global 'dr' variable for the test
-	dr = fakeDynamicClient.Resource(corev1.SchemeGroupVersion.WithResource("configmaps")).Namespace("litmus")
+	dr := fakeDynamicClient.Resource(corev1.SchemeGroupVersion.WithResource("configmaps")).Namespace("litmus")
 
 	// 2. ACT: Call the 'create' operation
-	response, err := applyRequest("create", objToCreate)
+	response, err := applyRequest(dr, "create", objToCreate)
 	if err != nil {
 		t.Fatalf("applyRequest 'create' failed: %v", err)
 	}

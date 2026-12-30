@@ -94,6 +94,10 @@ func (k8s *k8sSubscriber) GetGenericK8sClient() (*kubernetes.Clientset, error) {
 
 // This function returns dynamic client and discovery client
 func (k8s *k8sSubscriber) GetDynamicAndDiscoveryClient() (discovery.DiscoveryInterface, dynamic.Interface, error) {
+	if k8s.discoveryClient != nil && k8s.dynamicClient != nil {
+		return k8s.discoveryClient, k8s.dynamicClient, nil
+	}
+
 	// returns a config object which uses the service account kubernetes gives to pods
 	config, err := k8s.GetKubeConfig()
 	if err != nil {
