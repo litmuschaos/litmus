@@ -38,6 +38,8 @@ type SubscriberK8s interface {
 
 type k8sSubscriber struct {
 	gqlSubscriberServer graphql.SubscriberGql
+	discoveryClient     discovery.DiscoveryInterface
+	dynamicClient       dynamic.Interface
 }
 
 func NewK8sSubscriber(gqlSubscriberServer graphql.SubscriberGql) SubscriberK8s {
