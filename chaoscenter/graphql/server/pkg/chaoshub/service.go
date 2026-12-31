@@ -60,8 +60,41 @@ func NewService(chaosHubOperator *dbSchemaChaosHub.Operator) Service {
 	}
 }
 
+// validateChaosHubCredentials checks that a private ChaosHub carries the
+// credentials required by its auth type, so an incomplete request is rejected
+// before the hub is saved.
+func validateChaosHubCredentials(chaosHub model.CreateChaosHubRequest) error {
+	if !chaosHub.IsPrivate {
+		return nil
+	}
+	switch chaosHub.AuthType {
+	case model.AuthTypeToken:
+		if chaosHub.Token == nil || *chaosHub.Token == "" {
+			return errors.New("token is required for a private ChaosHub with TOKEN authentication")
+		}
+	case model.AuthTypeBasic:
+		if chaosHub.UserName == nil || *chaosHub.UserName == "" {
+			return errors.New("userName is required for a private ChaosHub with BASIC authentication")
+		}
+		if chaosHub.Password == nil || *chaosHub.Password == "" {
+			return errors.New("password is required for a private ChaosHub with BASIC authentication")
+		}
+	case model.AuthTypeSSH:
+		if chaosHub.SSHKey == nil || *chaosHub.SSHKey == "" {
+			return errors.New("sshKey is required for a private ChaosHub with SSH authentication")
+		}
+	default:
+		return fmt.Errorf("authType %q is not supported for a private ChaosHub", chaosHub.AuthType)
+	}
+	return nil
+}
+
 // AddChaosHub is used for Adding a new ChaosHub
 func (c *chaosHubService) AddChaosHub(ctx context.Context, chaosHub model.CreateChaosHubRequest, projectID string) (*model.ChaosHub, error) {
+	if err := validateChaosHubCredentials(chaosHub); err != nil {
+		return nil, err
+	}
+
 	if IsExist, err := c.IsChaosHubAvailable(ctx, chaosHub.Name, projectID); err != nil {
 		return nil, err
 	} else if IsExist == true {
