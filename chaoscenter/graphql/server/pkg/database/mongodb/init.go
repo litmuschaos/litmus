@@ -249,7 +249,9 @@ func (m *MongoClient) initAllCollection() {
 			Keys: bson.M{
 				"project_id": 1,
 			},
-			Options: options.Index().SetUnique(true),
+			Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.D{{
+				"is_removed", false,
+			}}),
 		},
 	})
 	if err != nil {
