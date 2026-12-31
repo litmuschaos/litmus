@@ -151,6 +151,10 @@ func (p *probeService) UpdateProbe(ctx context.Context, request model.ProbeReque
 		return "", err
 	}
 
+	if model.ProbeType(pr.Type) != request.Type {
+		return "", fmt.Errorf("probe type cannot be changed from %s to %s", pr.Type, request.Type)
+	}
+
 	// Shared Properties
 	newProbe := &dbSchemaProbe.Probe{
 		ResourceDetails: mongodb.ResourceDetails{
@@ -175,6 +179,16 @@ func (p *probeService) UpdateProbe(ctx context.Context, request model.ProbeReque
 		newProbe.Description = *request.Description
 	}
 
+	if request.Type == model.ProbeTypeHTTPProbe && request.KubernetesHTTPProperties == nil {
+		return "", errors.New("http probe type's properties are empty")
+	} else if request.Type == model.ProbeTypeCmdProbe && request.KubernetesCMDProperties == nil {
+		return "", errors.New("cmd probe type's properties are empty")
+	} else if request.Type == model.ProbeTypePromProbe && request.PromProperties == nil {
+		return "", errors.New("prom probe type's properties are empty")
+	} else if request.Type == model.ProbeTypeK8sProbe && request.K8sProperties == nil {
+		return "", errors.New("k8s probe type's properties are empty")
+	}
+
 	if pr.InfrastructureType == model.InfrastructureTypeKubernetes {
 		switch model.ProbeType(pr.Type) {
 		case model.ProbeTypeHTTPProbe:
@@ -191,15 +205,6 @@ func (p *probeService) UpdateProbe(ctx context.Context, request model.ProbeReque
 		}
 	}
 
-	if request.Type == model.ProbeTypeHTTPProbe && request.KubernetesHTTPProperties == nil {
-		return "", errors.New("http probe type's properties are empty")
-	} else if request.Type == model.ProbeTypeCmdProbe && request.KubernetesCMDProperties == nil {
-		return "", errors.New("cmd probe type's properties are empty")
-	} else if request.Type == model.ProbeTypePromProbe && request.PromProperties == nil {
-		return "", errors.New("prom probe type's properties are empty")
-	} else if request.Type == model.ProbeTypeK8sProbe && request.K8sProperties == nil {
-		return "", errors.New("k8s probe type's properties are empty")
-	}
 
 	var updateQuery bson.D
 	updateQuery = bson.D{
