@@ -208,7 +208,7 @@ func TestGetProbeReference_ProbeNotFound(t *testing.T) {
 }
 
 func testContext() context.Context { return context.WithValue(context.Background(), authorization.SystemActorKey, "test-user") }func storedProbeResult(probeType model.ProbeType) *mongo.SingleResult {
-	return mongo.NewSingleResultFromDocument(bson.D{
+	func storedProbeResult(probeType model.ProbeType) *mongo.SingleResult { return mongo.NewSingleResultFromDocument(bson.D{
 		{Key: "name", Value: "my-probe"},
 		{Key: "project_id", Value: "project-1"},
 		{Key: "type", Value: string(probeType)},
