@@ -41,7 +41,7 @@ func (f *fakeRevokedTokenRepository) IsTokenRevoked(token string) bool {
 	return f.revoked[token]
 }
 
-func TestCreateApiTokenUniqueJTI(t *testing.T) {
+func TestCreateApiTokenUniqueJTI(t *testing.T) { // distinct tokens, independent revocation
 	service := &applicationService{
 		authConfigRepo:         fakeAuthConfigRepository{},
 		apiTokenRepository:     &fakeApiTokenRepository{tokens: map[string]*entities.ApiToken{}},
