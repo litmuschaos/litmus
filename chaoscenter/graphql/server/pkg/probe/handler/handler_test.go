@@ -10,7 +10,8 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 
-	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/graph/model"; "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/authorization"
+	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/graph/model"
+	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/authorization"
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb"
 	dbMocks "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb/mocks"
 	dbSchemaProbe "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb/probe"
@@ -207,8 +208,12 @@ func TestGetProbeReference_ProbeNotFound(t *testing.T) {
 	mockOp.AssertExpectations(t)
 }
 
-func testContext() context.Context { return context.WithValue(context.Background(), authorization.SystemActorKey, "test-user") }func storedProbeResult(probeType model.ProbeType) *mongo.SingleResult {
-	func storedProbeResult(probeType model.ProbeType) *mongo.SingleResult { return mongo.NewSingleResultFromDocument(bson.D{
+func testContext() context.Context {
+	return context.WithValue(context.Background(), authorization.SystemActorKey, "test-user")
+}
+
+func storedProbeResult(probeType model.ProbeType) *mongo.SingleResult {
+	return mongo.NewSingleResultFromDocument(bson.D{
 		{Key: "name", Value: "my-probe"},
 		{Key: "project_id", Value: "project-1"},
 		{Key: "type", Value: string(probeType)},
