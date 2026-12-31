@@ -2,6 +2,7 @@ package image_registry
 
 import (
 	"context"
+	"errors"
 
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb"
 
@@ -30,9 +31,13 @@ func (i *Operator) InsertImageRegistry(ctx context.Context, imageRegistry ImageR
 }
 
 func (i *Operator) UpdateImageRegistry(ctx context.Context, query bson.D, update bson.D) error {
-	_, err := i.operator.Update(ctx, mongodb.ImageRegistryCollection, query, update)
+	updateResult, err := i.operator.Update(ctx, mongodb.ImageRegistryCollection, query, update)
 	if err != nil {
 		return err
+	}
+
+	if updateResult == nil || updateResult.MatchedCount == 0 {
+		return errors.New("image registry does not exist")
 	}
 
 	return nil

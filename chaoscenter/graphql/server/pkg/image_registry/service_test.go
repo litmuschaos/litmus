@@ -115,7 +115,7 @@ func Test_imageRegistryService_UpdateImageRegistry(t *testing.T) {
 	t.Run("success: returns mapped response", func(t *testing.T) {
 		mockOperator, service := newTestService(t)
 		mockOperator.On("Update", mock.Anything, mongodb.ImageRegistryCollection, mock.Anything, mock.Anything, mock.Anything).
-			Return(&mongo.UpdateResult{}, nil).Once()
+			Return(&mongo.UpdateResult{MatchedCount: 1}, nil).Once()
 
 		response, err := service.UpdateImageRegistry(context.Background(), registryID, projectID, input)
 
@@ -143,6 +143,17 @@ func Test_imageRegistryService_UpdateImageRegistry(t *testing.T) {
 		assert.Error(t, err)
 		assert.Nil(t, response)
 	})
+
+	t.Run("failure: returns error when the registry does not exist", func(t *testing.T) {
+		mockOperator, service := newTestService(t)
+		mockOperator.On("Update", mock.Anything, mongodb.ImageRegistryCollection, mock.Anything, mock.Anything, mock.Anything).
+			Return(&mongo.UpdateResult{MatchedCount: 0}, nil).Once()
+
+		response, err := service.UpdateImageRegistry(context.Background(), registryID, projectID, input)
+
+		assert.ErrorContains(t, err, "image registry does not exist")
+		assert.Nil(t, response)
+	})
 }
 
 func Test_imageRegistryService_DeleteImageRegistry(t *testing.T) {
@@ -152,7 +163,7 @@ func Test_imageRegistryService_DeleteImageRegistry(t *testing.T) {
 	t.Run("success: returns confirmation message", func(t *testing.T) {
 		mockOperator, service := newTestService(t)
 		mockOperator.On("Update", mock.Anything, mongodb.ImageRegistryCollection, mock.Anything, mock.Anything, mock.Anything).
-			Return(&mongo.UpdateResult{}, nil).Once()
+			Return(&mongo.UpdateResult{MatchedCount: 1}, nil).Once()
 
 		message, err := service.DeleteImageRegistry(context.Background(), registryID, projectID)
 
