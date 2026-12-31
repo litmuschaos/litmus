@@ -64,7 +64,7 @@ func FuzzProcessExperimentRunStop(f *testing.F) {
 		}
 
 		mockServices := NewMockServices()
-		mockServices.MongodbOperator.On("Update", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(&mongo.UpdateResult{}, nil)
+		mockServices.MongodbOperator.On("Update", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(&mongo.UpdateResult{MatchedCount: 1}, nil)
 		err = mockServices.ChaosExperimentRunService.ProcessExperimentRunStop(
 			context.Background(),
 			targetStruct.Query,

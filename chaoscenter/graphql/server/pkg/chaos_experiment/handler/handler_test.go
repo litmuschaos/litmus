@@ -1010,9 +1010,9 @@ func TestChaosExperimentHandler_DisableCronExperiment(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name: "Success: Disable Cron Experiment",
+			name: "Success: Disable Cron Experiment without weightages",
 			given: func(mockServices *MockServices) {
-				mockServices.ChaosExperimentService.On("ProcessExperimentUpdate", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
+				mockServices.ChaosExperimentService.On("ProcessExperimentUpdate", mock.Anything, mock.Anything, mock.Anything, experimentRequest.Revision[0].RevisionID, true, mock.Anything, mock.Anything).Return(nil).Once()
 			},
 			wantErr: false,
 		},

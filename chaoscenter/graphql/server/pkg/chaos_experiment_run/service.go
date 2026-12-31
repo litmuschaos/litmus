@@ -2,6 +2,7 @@ package chaos_experiment_run
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -59,7 +60,7 @@ func (c *chaosExperimentRunService) ProcessExperimentRunDelete(ctx context.Conte
 		}},
 	}
 
-	err := c.chaosExperimentRunOperator.UpdateExperimentRunWithQuery(ctx, query, update)
+	_, err := c.chaosExperimentRunOperator.UpdateExperimentRunWithQuery(ctx, query, update)
 	if err != nil {
 		return err
 	}
@@ -88,9 +89,12 @@ func (c *chaosExperimentRunService) ProcessExperimentRunStop(ctx context.Context
 		}},
 	}
 
-	err := c.chaosExperimentRunOperator.UpdateExperimentRunWithQuery(ctx, query, update)
+	result, err := c.chaosExperimentRunOperator.UpdateExperimentRunWithQuery(ctx, query, update)
 	if err != nil {
 		return err
+	}
+	if result.MatchedCount == 0 {
+		return errors.New("experiment run not found")
 	}
 
 	if experimentRunID != "" {
@@ -111,7 +115,7 @@ func (c *chaosExperimentRunService) ProcessExperimentRunStop(ctx context.Context
 			}},
 		}
 
-		err = c.chaosExperimentOperator.UpdateChaosExperiment(ctx, experimentFilter, experimentUpdate)
+		_, err = c.chaosExperimentOperator.UpdateChaosExperiment(ctx, experimentFilter, experimentUpdate)
 		if err != nil {
 			logrus.WithError(err).Error("Failed to update experiment collection recent run details")
 			return fmt.Errorf("failed to update experiment collection recent run details: %w", err)
@@ -134,7 +138,7 @@ func (c *chaosExperimentRunService) ProcessExperimentRunStop(ctx context.Context
 			}},
 		}
 
-		err = c.chaosExperimentOperator.UpdateChaosExperiment(ctx, experimentFilter, experimentUpdate)
+		_, err = c.chaosExperimentOperator.UpdateChaosExperiment(ctx, experimentFilter, experimentUpdate)
 		if err != nil {
 			logrus.WithError(err).Error("Failed to update experiment collection recent run details by notify_id")
 			return fmt.Errorf("failed to update experiment collection recent run details by notify_id: %w", err)

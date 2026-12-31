@@ -286,6 +286,46 @@ func Test_chaosExperimentRunService_ProcessExperimentRunStop(t *testing.T) {
 	}
 }
 
+func Test_chaosExperimentRunService_ProcessExperimentRunStop_MatchedCount(t *testing.T) {
+	runID := uuid.New().String()
+	notifyID := uuid.New().String()
+	infraID := uuid.New().String()
+
+	testcases := []struct {
+		name              string
+		experimentRunID   string
+		notifyID          *string
+		runMatched        int64
+		wantErr           bool
+		wantAgentRequests int
+	}{
+		{name: "failure: unknown experiment run ID", experimentRunID: runID, runMatched: 0, wantErr: true},
+		{name: "failure: unknown notify ID", notifyID: &notifyID, runMatched: 0, wantErr: true},
+		{name: "success: run is no longer in the recent runs of the experiment", experimentRunID: runID, runMatched: 1, wantAgentRequests: 1},
+	}
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			mongoOperator := new(dbMocks.MongoOperator)
+			mongoOperator.On("Update", mock.Anything, mongodb.ChaosExperimentRunsCollection, mock.Anything, mock.Anything, mock.Anything).Return(&mongo.UpdateResult{MatchedCount: tc.runMatched}, nil).Once()
+			mongoOperator.On("Update", mock.Anything, mongodb.ChaosExperimentCollection, mock.Anything, mock.Anything, mock.Anything).Return(&mongo.UpdateResult{MatchedCount: 0}, nil).Maybe()
+			service := NewChaosExperimentRunService(dbChaosExperiment.NewChaosExperimentOperator(mongoOperator), infraOperator, dbChaosExperimentRun.NewChaosExperimentRunOperator(mongoOperator))
+
+			stateData := store.NewStore()
+			agent := make(chan *model.InfraActionResponse, 1)
+			stateData.ConnectedInfra[infraID] = agent
+
+			err := service.ProcessExperimentRunStop(context.Background(), bson.D{}, tc.experimentRunID, tc.notifyID, dbChaosExperiment.ChaosExperimentRequest{InfraID: infraID}, "test", uuid.New().String(), stateData)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("chaosExperimentRunService.ProcessExperimentRunStop() error = %v, wantErr %v", err, tc.wantErr)
+			}
+			if len(agent) != tc.wantAgentRequests {
+				t.Errorf("chaosExperimentRunService.ProcessExperimentRunStop() sent %d requests to the agent, want %d", len(agent), tc.wantAgentRequests)
+			}
+			mongoOperator.AssertExpectations(t)
+		})
+	}
+}
+
 func Test_chaosExperimentRunService_ProcessCompletedExperimentRun(t *testing.T) {
 	type args struct {
 		execData ExecutionData

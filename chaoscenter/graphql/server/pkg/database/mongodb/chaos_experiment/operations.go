@@ -106,12 +106,12 @@ func (c *Operator) InsertChaosExperiment(ctx context.Context, chaosExperiment Ch
 }
 
 // UpdateChaosExperiment takes query and update parameters to update the experiment details in the database
-func (c *Operator) UpdateChaosExperiment(ctx context.Context, query bson.D, update bson.D, opts ...*options.UpdateOptions) error {
-	_, err := c.operator.Update(ctx, mongodb.ChaosExperimentCollection, query, update, opts...)
+func (c *Operator) UpdateChaosExperiment(ctx context.Context, query bson.D, update bson.D, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+	result, err := c.operator.Update(ctx, mongodb.ChaosExperimentCollection, query, update, opts...)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return nil
+	return result, nil
 }
 
 // UpdateChaosExperiments takes query and update parameters to updates multiple experiment's details in the database

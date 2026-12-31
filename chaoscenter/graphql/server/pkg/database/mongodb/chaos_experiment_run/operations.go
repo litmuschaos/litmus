@@ -144,13 +144,13 @@ func (c *Operator) UpdateExperimentRun(ctx context.Context, wfRun ChaosExperimen
 	return updateCount, nil
 }
 
-func (c *Operator) UpdateExperimentRunWithQuery(ctx context.Context, query bson.D, update bson.D) error {
-	_, err := c.operator.Update(ctx, mongodb.ChaosExperimentRunsCollection, query, update)
+func (c *Operator) UpdateExperimentRunWithQuery(ctx context.Context, query bson.D, update bson.D) (*mongo.UpdateResult, error) {
+	result, err := c.operator.Update(ctx, mongodb.ChaosExperimentRunsCollection, query, update)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	return nil
+	return result, nil
 }
 
 func (c *Operator) UpdateExperimentRunsWithQuery(ctx context.Context, query bson.D, update bson.D) error {
