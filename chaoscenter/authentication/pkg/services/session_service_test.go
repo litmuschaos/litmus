@@ -48,7 +48,7 @@ func TestCreateApiTokenUniqueJTI(t *testing.T) {
 		revokedTokenRepository: &fakeRevokedTokenRepository{revoked: map[string]bool{}},
 	}
 	user := &entities.User{ID: "user-1", Username: "tester", Role: entities.RoleUser}
-	request := ApiTokenInput{Name: "test-token", DaysUntilExpiration: 30}
+	request := entities.ApiTokenInput{Name: "test-token", DaysUntilExpiration: 30}
 
 	first, err := service.CreateApiToken(user, request)
 	if err != nil {
