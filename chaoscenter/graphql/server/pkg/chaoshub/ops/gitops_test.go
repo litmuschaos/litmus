@@ -211,6 +211,31 @@ func TestGitSyncHandlerForProjects(t *testing.T) {
 	}
 }
 
+// TestGitClonePrivateHubWithoutCredentials checks that cloning a private hub
+// without the credentials for its auth type returns an error instead of panicking.
+func TestGitClonePrivateHubWithoutCredentials(t *testing.T) {
+	password := "password"
+	testcases := []struct {
+		name     string
+		repoData model.CloningInput
+		wantErr  string
+	}{
+		{name: "token authentication without a token", repoData: model.CloningInput{Name: "hub", RepoURL: "https://example.com/repo.git", RepoBranch: "main", IsPrivate: true, AuthType: model.AuthTypeToken}, wantErr: "token is required"},
+		{name: "basic authentication without a user name", repoData: model.CloningInput{Name: "hub", RepoURL: "https://example.com/repo.git", RepoBranch: "main", IsPrivate: true, AuthType: model.AuthTypeBasic, Password: &password}, wantErr: "userName is required"},
+		{name: "ssh authentication without a private key", repoData: model.CloningInput{Name: "hub", RepoURL: "https://example.com/repo.git", RepoBranch: "main", IsPrivate: true, AuthType: model.AuthTypeSSH}, wantErr: "sshPrivateKey is required"},
+	}
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			projectID := uuid.New().String()
+			t.Cleanup(func() { clearCloneRepository(projectID) })
+			err := chaosHubOps.GitClone(tc.repoData, projectID)
+			if assert.Error(t, err) {
+				assert.Contains(t, err.Error(), tc.wantErr)
+			}
+		})
+	}
+}
+
 // TestGitPull is used to test the GitPull function
 func TestGitPull(t *testing.T) {
 	// given
