@@ -284,16 +284,28 @@ func (c ChaosHubConfig) generateAuthMethod() (transport.AuthMethod, error) {
 
 	var auth transport.AuthMethod
 	if c.AuthType == model.AuthTypeToken {
+		if c.Token == nil || *c.Token == "" {
+			return nil, fmt.Errorf("token is required for a private ChaosHub with TOKEN authentication")
+		}
 		auth = &http.BasicAuth{
 			Username: utils.Config.GitUsername, // must be a non-empty string or 'x-token-auth' for Bitbucket
 			Password: *c.Token,
 		}
 	} else if c.AuthType == model.AuthTypeBasic {
+		if c.UserName == nil || *c.UserName == "" {
+			return nil, fmt.Errorf("userName is required for a private ChaosHub with BASIC authentication")
+		}
+		if c.Password == nil || *c.Password == "" {
+			return nil, fmt.Errorf("password is required for a private ChaosHub with BASIC authentication")
+		}
 		auth = &http.BasicAuth{
 			Username: *c.UserName,
 			Password: *c.Password,
 		}
 	} else if c.AuthType == model.AuthTypeSSH {
+		if c.SSHPrivateKey == nil || *c.SSHPrivateKey == "" {
+			return nil, fmt.Errorf("sshPrivateKey is required for a private ChaosHub with SSH authentication")
+		}
 		publicKey, err := ssh.NewPublicKeys("git", []byte(*c.SSHPrivateKey), "")
 		if err != nil {
 			return nil, err
