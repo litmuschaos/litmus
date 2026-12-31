@@ -1,0 +1,16 @@
+name: api-token-jti-test
+on:
+  push:
+    branches: [fix/api-token-jti-5852]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: chaoscenter/authentication/go.mod
+      - name: Run API token test
+        working-directory: chaoscenter/authentication
+        run: go test ./pkg/services/ -run TestCreateApiTokenUniqueJTI -v -count=1
