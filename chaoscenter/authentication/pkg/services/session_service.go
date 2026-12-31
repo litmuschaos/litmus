@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
+	"github.com/google/uuid"
 	"github.com/litmuschaos/litmus/chaoscenter/authentication/pkg/entities"
 	"github.com/litmuschaos/litmus/chaoscenter/authentication/pkg/utils"
 	log "github.com/sirupsen/logrus"
@@ -94,6 +95,7 @@ func (a applicationService) CreateApiToken(user *entities.User, request entities
 	claims["role"] = user.Role
 	claims["username"] = user.Username
 	claims["exp"] = expiresAt
+	claims["jti"] = uuid.NewString()
 
 	salt, err := a.GetConfig("salt")
 	if err != nil {
