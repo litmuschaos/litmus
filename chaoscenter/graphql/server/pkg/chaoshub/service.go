@@ -80,8 +80,8 @@ func validateChaosHubCredentials(chaosHub model.CreateChaosHubRequest) error {
 			return errors.New("password is required for a private ChaosHub with BASIC authentication")
 		}
 	case model.AuthTypeSSH:
-		if chaosHub.SSHKey == nil || *chaosHub.SSHKey == "" {
-			return errors.New("sshKey is required for a private ChaosHub with SSH authentication")
+		if chaosHub.SSHPrivateKey == nil || *chaosHub.SSHPrivateKey == "" {
+			return errors.New("sshPrivateKey is required for a private ChaosHub with SSH authentication")
 		}
 	default:
 		return fmt.Errorf("authType %q is not supported for a private ChaosHub", chaosHub.AuthType)
