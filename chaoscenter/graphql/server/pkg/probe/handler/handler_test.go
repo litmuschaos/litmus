@@ -10,7 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 
-	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/graph/model"
+	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/graph/model"; "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/authorization"
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb"
 	dbMocks "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb/mocks"
 	dbSchemaProbe "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb/probe"
@@ -207,7 +207,7 @@ func TestGetProbeReference_ProbeNotFound(t *testing.T) {
 	mockOp.AssertExpectations(t)
 }
 
-func storedProbeResult(probeType model.ProbeType) *mongo.SingleResult {
+func testContext() context.Context { return context.WithValue(context.Background(), authorization.SystemActorKey, "test-user") }func storedProbeResult(probeType model.ProbeType) *mongo.SingleResult {
 	return mongo.NewSingleResultFromDocument(bson.D{
 		{Key: "name", Value: "my-probe"},
 		{Key: "project_id", Value: "project-1"},
@@ -231,7 +231,7 @@ func TestUpdateProbe_RejectsProbeTypeChange(t *testing.T) {
 			mockOp := new(dbMocks.MongoOperator)
 			svc := newProbeServiceWithMock(mockOp)
 			mockOp.On("Get", mock.Anything, mongodb.ChaosProbeCollection, mock.Anything).Return(storedProbeResult(tt.storedType), nil).Once()
-			_, err := svc.UpdateProbe(context.Background(), tt.request, "project-1")
+			_, err := svc.UpdateProbe(testContext(), tt.request, "project-1")
 			assert.ErrorContains(t, err, "probe type cannot be changed")
 			mockOp.AssertNotCalled(t, "UpdateOne", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 			mockOp.AssertExpectations(t)
@@ -244,7 +244,7 @@ func TestUpdateProbe_SameTypeSucceeds(t *testing.T) {
 	svc := newProbeServiceWithMock(mockOp)
 	mockOp.On("Get", mock.Anything, mongodb.ChaosProbeCollection, mock.Anything).Return(storedProbeResult(model.ProbeTypeHTTPProbe), nil).Once()
 	mockOp.On("UpdateOne", mock.Anything, mongodb.ChaosProbeCollection, mock.Anything, mock.Anything).Return(&mongo.UpdateResult{MatchedCount: 1}, nil).Once()
-	resp, err := svc.UpdateProbe(context.Background(), model.ProbeRequest{Name: "my-probe", Type: model.ProbeTypeHTTPProbe, KubernetesHTTPProperties: &model.KubernetesHTTPProbeRequest{}}, "project-1")
+	resp, err := svc.UpdateProbe(testContext(), model.ProbeRequest{Name: "my-probe", Type: model.ProbeTypeHTTPProbe, KubernetesHTTPProperties: &model.KubernetesHTTPProbeRequest{}}, "project-1")
 	assert.NoError(t, err)
 	assert.NotEmpty(t, resp)
 	mockOp.AssertExpectations(t)
@@ -254,7 +254,7 @@ func TestUpdateProbe_SameTypeMissingProperties(t *testing.T) {
 	mockOp := new(dbMocks.MongoOperator)
 	svc := newProbeServiceWithMock(mockOp)
 	mockOp.On("Get", mock.Anything, mongodb.ChaosProbeCollection, mock.Anything).Return(storedProbeResult(model.ProbeTypeHTTPProbe), nil).Once()
-	_, err := svc.UpdateProbe(context.Background(), model.ProbeRequest{Name: "my-probe", Type: model.ProbeTypeHTTPProbe}, "project-1")
+	_, err := svc.UpdateProbe(testContext(), model.ProbeRequest{Name: "my-probe", Type: model.ProbeTypeHTTPProbe}, "project-1")
 	assert.ErrorContains(t, err, "http probe type's properties are empty")
 	mockOp.AssertNotCalled(t, "UpdateOne", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	mockOp.AssertExpectations(t)
