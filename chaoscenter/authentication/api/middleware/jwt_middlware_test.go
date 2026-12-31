@@ -97,6 +97,27 @@ func TestJwtMiddleware_TokenValidationFailure(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, w.Code)
 }
 
+func TestJwtMiddleware_ShortAuthorizationHeader(t *testing.T) {
+	router := gin.Default()
+
+	mockService := new(mocks.MockedApplicationService)
+	router.Use(middleware.JwtMiddleware(mockService))
+
+	router.GET("/status", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"message": "Access Granted"})
+	})
+
+	// A non-empty Authorization header shorter than the "Bearer " scheme prefix
+	// must be rejected with 401, not trigger a slice out of range on authHeader[len("Bearer "):].
+	for _, header := range []string{"Bearer", "abc", "x"} {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("GET", "/status", nil)
+		req.Header.Set("Authorization", header)
+		router.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusUnauthorized, w.Code, "header %q", header)
+	}
+}
+
 func TestJwtMiddleware_Error(t *testing.T) {
 	router := gin.Default()
 
