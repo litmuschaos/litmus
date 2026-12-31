@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +37,9 @@ import (
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
+
+// argoTemplate matches a whole template, because a lone "}}" can also close nested objects in compact JSON
+var argoTemplate = regexp.MustCompile(`(?s)\{\{(.*?)\}\}`)
 
 type Service interface {
 	ProcessExperiment(ctx context.Context, workflow *model.ChaosExperimentRequest, projectID string, revID string) (*model.ChaosExperimentRequest, *dbChaosExperiment.ChaosExperimentType, error)
@@ -390,8 +394,7 @@ func (c *chaosExperimentService) processExperimentManifest(ctx context.Context, 
 			if len(data) > 0 {
 				// This replacement is required because chaos engine yaml have a syntax template. example:{{ workflow.parameters.adminModeNamespace }}
 				// And it is not able the unmarshal the yamlstring to chaos engine struct
-				data = strings.ReplaceAll(data, "{{", "")
-				data = strings.ReplaceAll(data, "}}", "")
+				data = argoTemplate.ReplaceAllString(data, "$1")
 
 				var meta chaosTypes.ChaosEngine
 				err := yaml.Unmarshal([]byte(data), &meta)
@@ -549,8 +552,7 @@ func (c *chaosExperimentService) processCronExperimentManifest(ctx context.Conte
 			if len(data) > 0 {
 				// This replacement is required because chaos engine yaml have a syntax template. example:{{ workflow.parameters.adminModeNamespace }}
 				// And it is not able the unmarshal the yamlstring to chaos engine struct
-				data = strings.ReplaceAll(data, "{{", "")
-				data = strings.ReplaceAll(data, "}}", "")
+				data = argoTemplate.ReplaceAllString(data, "$1")
 
 				var meta chaosTypes.ChaosEngine
 				err = yaml.Unmarshal([]byte(data), &meta)

@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log"
@@ -23,6 +24,7 @@ import (
 	dbMocks "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb/mocks"
 	probe "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/probe/handler"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"sigs.k8s.io/yaml"
@@ -348,6 +350,87 @@ func Test_chaosExperimentService_ProcessExperiment(t *testing.T) {
 				return
 			}
 		})
+	}
+}
+
+func Test_chaosExperimentService_ProcessExperiment_ChaosEngineFormats(t *testing.T) {
+	projectID := uuid.NewString()
+	infraID := uuid.NewString()
+
+	engines := map[string]string{
+		"compact JSON": `{"apiVersion":"litmuschaos.io/v1alpha1","kind":"ChaosEngine","metadata":{"generateName":"demo","namespace":"{{workflow.parameters.ns}}","annotations":{"probeRef":"[{\"name\":\"p\",\"mode\":\"SOT\"}]"}},"spec":{"engineState":"active","appinfo":{"appns":"{{ workflow.parameters.ns }}"},"experiments":[{"name":"pod-delete","spec":{"components":{"env":[{"name":"TOTAL_CHAOS_DURATION","value":"30"}]}}}]}}`,
+		"YAML with unquoted templates": `apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  generateName: demo
+  namespace: {{workflow.parameters.ns}}
+  annotations:
+    probeRef: '[{"name":"p","mode":"SOT"}]'
+spec:
+  engineState: active
+  appinfo:
+    appns: {{ workflow.parameters.ns }}
+    applabel: {{=sprig.trimAll("{}", workflow.parameters.label)}}
+  experiments:
+    - name: pod-delete
+`,
+	}
+
+	for format, engine := range engines {
+		workflowSpec := map[string]interface{}{
+			"entrypoint": "demo",
+			"templates": []interface{}{
+				map[string]interface{}{
+					"name": "demo",
+					"inputs": map[string]interface{}{
+						"artifacts": []interface{}{
+							map[string]interface{}{
+								"name": "demo",
+								"path": "/tmp/chaosengine.yaml",
+								"raw":  map[string]interface{}{"data": engine},
+							},
+						},
+					},
+				},
+			},
+		}
+		specs := map[string]interface{}{
+			"Workflow":     workflowSpec,
+			"CronWorkflow": map[string]interface{}{"schedule": "0 * * * *", "workflowSpec": workflowSpec},
+		}
+
+		for kind, spec := range specs {
+			t.Run(kind+" with "+format, func(t *testing.T) {
+				manifest, err := json.Marshal(map[string]interface{}{
+					"apiVersion": "argoproj.io/v1alpha1",
+					"kind":       kind,
+					"metadata":   map[string]interface{}{"name": "demo"},
+					"spec":       spec,
+				})
+				require.NoError(t, err)
+
+				singleResult := mongo.NewSingleResultFromDocument(bson.D{
+					{Key: "infra_id", Value: infraID},
+					{Key: "project_id", Value: projectID},
+					{Key: "is_active", Value: true},
+				}, nil, nil)
+				mongodbMockOperator.On("Get", mock.Anything, mongodb.ChaosInfraCollection, mock.Anything).Return(singleResult, nil).Once()
+
+				got, _, err := chaosExperimentRunTestService.ProcessExperiment(context.Background(), &model.ChaosExperimentRequest{
+					InfraID:            infraID,
+					ExperimentName:     "demo",
+					ExperimentManifest: string(manifest),
+				}, projectID, uuid.NewString())
+				require.NoError(t, err)
+				require.Len(t, got.Weightages, 1)
+				require.Equal(t, "demo", got.Weightages[0].FaultName)
+
+				// the engine that is saved must keep its templates
+				engineJSON, err := json.Marshal(engine)
+				require.NoError(t, err)
+				require.Contains(t, got.ExperimentManifest, string(engineJSON))
+			})
+		}
 	}
 }
 
