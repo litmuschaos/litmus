@@ -11,6 +11,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/graph/model"
+	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/authorization"
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb"
 	dbMocks "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb/mocks"
 	dbSchemaProbe "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb/probe"
@@ -204,5 +205,62 @@ func TestGetProbeReference_ProbeNotFound(t *testing.T) {
 
 	assert.Error(t, err)
 	assert.Nil(t, resp)
+	mockOp.AssertExpectations(t)
+}
+
+func testContext() context.Context {
+	return context.WithValue(context.Background(), authorization.SystemActorKey, "test-user")
+}
+
+func storedProbeResult(probeType model.ProbeType) *mongo.SingleResult {
+	return mongo.NewSingleResultFromDocument(bson.D{
+		{Key: "name", Value: "my-probe"},
+		{Key: "project_id", Value: "project-1"},
+		{Key: "type", Value: string(probeType)},
+		{Key: "infrastructure_type", Value: string(model.InfrastructureTypeKubernetes)},
+	}, nil, nil)
+}
+
+func TestUpdateProbe_RejectsProbeTypeChange(t *testing.T) {
+	tests := []struct {
+		name string
+		storedType model.ProbeType
+		request model.ProbeRequest
+	}{
+		{name: "k8s to http", storedType: model.ProbeTypeK8sProbe, request: model.ProbeRequest{Name: "my-probe", Type: model.ProbeTypeHTTPProbe, KubernetesHTTPProperties: &model.KubernetesHTTPProbeRequest{}}},
+		{name: "http to cmd", storedType: model.ProbeTypeHTTPProbe, request: model.ProbeRequest{Name: "my-probe", Type: model.ProbeTypeCmdProbe, KubernetesCMDProperties: &model.KubernetesCMDProbeRequest{}}},
+		{name: "prom to k8s", storedType: model.ProbeTypePromProbe, request: model.ProbeRequest{Name: "my-probe", Type: model.ProbeTypeK8sProbe, K8sProperties: &model.K8sProbeRequest{}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockOp := new(dbMocks.MongoOperator)
+			svc := newProbeServiceWithMock(mockOp)
+			mockOp.On("Get", mock.Anything, mongodb.ChaosProbeCollection, mock.Anything).Return(storedProbeResult(tt.storedType), nil).Once()
+			_, err := svc.UpdateProbe(testContext(), tt.request, "project-1")
+			assert.ErrorContains(t, err, "probe type cannot be changed")
+			mockOp.AssertNotCalled(t, "UpdateOne", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			mockOp.AssertExpectations(t)
+		})
+	}
+}
+
+func TestUpdateProbe_SameTypeSucceeds(t *testing.T) {
+	mockOp := new(dbMocks.MongoOperator)
+	svc := newProbeServiceWithMock(mockOp)
+	mockOp.On("Get", mock.Anything, mongodb.ChaosProbeCollection, mock.Anything).Return(storedProbeResult(model.ProbeTypeHTTPProbe), nil).Once()
+	mockOp.On("UpdateOne", mock.Anything, mongodb.ChaosProbeCollection, mock.Anything, mock.Anything).Return(&mongo.UpdateResult{MatchedCount: 1}, nil).Once()
+	resp, err := svc.UpdateProbe(testContext(), model.ProbeRequest{Name: "my-probe", Type: model.ProbeTypeHTTPProbe, KubernetesHTTPProperties: &model.KubernetesHTTPProbeRequest{}}, "project-1")
+	assert.NoError(t, err)
+	assert.NotEmpty(t, resp)
+	mockOp.AssertExpectations(t)
+}
+
+func TestUpdateProbe_SameTypeMissingProperties(t *testing.T) {
+	mockOp := new(dbMocks.MongoOperator)
+	svc := newProbeServiceWithMock(mockOp)
+	mockOp.On("Get", mock.Anything, mongodb.ChaosProbeCollection, mock.Anything).Return(storedProbeResult(model.ProbeTypeHTTPProbe), nil).Once()
+	_, err := svc.UpdateProbe(testContext(), model.ProbeRequest{Name: "my-probe", Type: model.ProbeTypeHTTPProbe}, "project-1")
+	assert.ErrorContains(t, err, "http probe type's properties are empty")
+	mockOp.AssertNotCalled(t, "UpdateOne", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	mockOp.AssertExpectations(t)
 }
