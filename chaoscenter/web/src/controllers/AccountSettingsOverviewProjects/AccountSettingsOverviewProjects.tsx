@@ -66,6 +66,7 @@ export default function AccountSettingsOverviewProjectsController({
         acceptInvitationMutation={acceptInvitationMutation}
         projectsJoinedRefetch={projectsJoinedRefetch}
         getUserWithProjectsRefetch={getUserWithProjectsRefetch}
+        getProjectDataRefetch={getProjectDataRefetch}
       />
     </>
   );

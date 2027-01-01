@@ -15,6 +15,7 @@ import type {
   AcceptInvitationMutationProps,
   AcceptInvitationOkResponse,
   GetInvitationResponse,
+  GetOwnerProjectsOkResponse,
   GetUserWithProjectOkResponse,
   ListInvitationsOkResponse
 } from '@api/auth';
@@ -41,6 +42,9 @@ interface ProjectsInvitationsViewProps {
   getUserWithProjectsRefetch: <TPageData>(
     options?: (RefetchOptions & RefetchQueryFilters<TPageData>) | undefined
   ) => Promise<QueryObserverResult<GetUserWithProjectOkResponse, unknown>>;
+  getProjectDataRefetch: <TPageData>(
+    options?: (RefetchOptions & RefetchQueryFilters<TPageData>) | undefined
+  ) => Promise<QueryObserverResult<GetOwnerProjectsOkResponse, unknown>>;
 }
 
 interface InvitationsTableProps
@@ -54,7 +58,8 @@ function MemoizedInvitationsTable(props: InvitationsTableProps): React.ReactElem
     acceptInvitationMutation,
     listInvitationsRefetch,
     projectsJoinedRefetch,
-    getUserWithProjectsRefetch
+    getUserWithProjectsRefetch,
+    getProjectDataRefetch
   } = props;
   const { getString } = useStrings();
 
@@ -116,6 +121,7 @@ function MemoizedInvitationsTable(props: InvitationsTableProps): React.ReactElem
                         listInvitationsRefetch();
                         projectsJoinedRefetch();
                         getUserWithProjectsRefetch();
+                        getProjectDataRefetch();
                       }
                     }
                   )
@@ -168,7 +174,8 @@ export default function ProjectsInvitationsView(props: ProjectsInvitationsViewPr
     acceptInvitationMutation,
     listInvitationsRefetch,
     projectsJoinedRefetch,
-    getUserWithProjectsRefetch
+    getUserWithProjectsRefetch,
+    getProjectDataRefetch
   } = props;
   const { getString } = useStrings();
 
@@ -192,6 +199,7 @@ export default function ProjectsInvitationsView(props: ProjectsInvitationsViewPr
             listInvitationsRefetch={listInvitationsRefetch}
             projectsJoinedRefetch={projectsJoinedRefetch}
             getUserWithProjectsRefetch={getUserWithProjectsRefetch}
+            getProjectDataRefetch={getProjectDataRefetch}
           />
         )}
       </Loader>
