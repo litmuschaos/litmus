@@ -2,6 +2,7 @@ package projects
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -53,6 +54,10 @@ func ProjectInitializer(ctx context.Context, project project.Project, role strin
 
 // ProjectCleanup marks the environments of a deleted project as removed, so their IDs can be reused
 func ProjectCleanup(ctx context.Context, projectID string, operator mongodb.MongoOperator) error {
+	// An empty ID would match every environment without a project
+	if projectID == "" {
+		return errors.New("project cleanup: empty project ID")
+	}
 	query := bson.D{
 		{"project_id", projectID},
 		{"is_removed", false},

@@ -89,3 +89,20 @@ func TestProjectCleanup_DBError(t *testing.T) {
 	assert.Equal(t, dbErr, err)
 	mockOp.AssertExpectations(t)
 }
+
+func TestProjectCleanup_EmptyID(t *testing.T) {
+	mongodbMockOperator := new(dbMocks.MongoOperator)
+	err := ProjectCleanup(context.Background(), "", mongodbMockOperator)
+	assert.Error(t, err)
+	mongodbMockOperator.AssertNotCalled(t, "UpdateMany", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestProjectCreationEvent_DecodesDeleteKey(t *testing.T) {
+	raw, err := bson.Marshal(bson.M{"operationType": "delete", "documentKey": bson.M{"_id": "p1"}})
+	assert.NoError(t, err)
+	var event dbSchemaProject.ProjectCreationEvent
+	assert.NoError(t, bson.Unmarshal(raw, &event))
+	assert.Equal(t, "delete", event.OperationType)
+	assert.Equal(t, "p1", event.DocumentKey.ID)
+	assert.Empty(t, event.FullDocument.ID)
+}
