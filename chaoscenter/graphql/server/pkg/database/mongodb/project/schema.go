@@ -49,4 +49,8 @@ const (
 type ProjectCreationEvent struct {
 	OperationType string  `bson:"operationType"`
 	FullDocument  Project `bson:"fullDocument"`
+	// Delete events carry only the document key
+	DocumentKey struct {
+		ID string `bson:"_id"`
+	} `bson:"documentKey"`
 }
