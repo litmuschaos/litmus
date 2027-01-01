@@ -94,7 +94,7 @@ func TestProjectCleanup_EmptyID(t *testing.T) {
 	mongodbMockOperator := new(dbMocks.MongoOperator)
 	err := ProjectCleanup(context.Background(), "", mongodbMockOperator)
 	assert.Error(t, err)
-	mongodbMockOperator.AssertNotCalled(t, "UpdateMany", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	mongodbMockOperator.AssertNotCalled(t, "UpdateMany", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestProjectCreationEvent_DecodesDeleteKey(t *testing.T) {
