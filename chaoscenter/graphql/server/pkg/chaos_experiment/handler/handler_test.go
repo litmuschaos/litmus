@@ -1036,6 +1036,82 @@ func TestChaosExperimentHandler_DisableCronExperiment(t *testing.T) {
 	}
 }
 
+func TestChaosExperimentHandler_StopExperimentRuns_NotifyID(t *testing.T) {
+	ctx := context.Background()
+	projectID := uuid.New().String()
+	experimentID := uuid.New().String()
+	experimentRunID := uuid.New().String()
+	notifyID := uuid.New().String()
+
+	experimentQuery := bson.D{
+		{Key: "experiment_id", Value: experimentID},
+		{Key: "project_id", Value: projectID},
+		{Key: "is_removed", Value: false},
+	}
+	runLookupQuery := bson.D{
+		{Key: "experiment_id", Value: experimentID},
+		{Key: "project_id", Value: projectID},
+		{Key: "notify_id", Value: notifyID},
+		{Key: "is_removed", Value: false},
+	}
+
+	tests := []struct {
+		name    string
+		given   func(mockServices *MockServices)
+		wantErr bool
+	}{
+		{
+			name: "success: reported run is stopped by its experiment run ID",
+			given: func(mockServices *MockServices) {
+				run := mongo.NewSingleResultFromDocument(bson.D{
+					{Key: "experiment_run_id", Value: experimentRunID},
+					{Key: "notify_id", Value: notifyID},
+				}, nil, nil)
+				mockServices.MongodbOperator.On("Get", mock.Anything, mongodb.ChaosExperimentRunsCollection, runLookupQuery).Return(run, nil).Once()
+				stopQuery := append(append(bson.D{}, experimentQuery...), bson.E{Key: "experiment_run_id", Value: experimentRunID})
+				mockServices.ChaosExperimentRunService.On("ProcessExperimentRunStop", mock.Anything, stopQuery, experimentRunID, &notifyID, mock.Anything, "test", projectID, mock.Anything).Return(nil).Once()
+			},
+		},
+		{
+			name: "success: run that is not reported yet is stopped by its notify ID",
+			given: func(mockServices *MockServices) {
+				run := mongo.NewSingleResultFromDocument(bson.D{
+					{Key: "experiment_run_id", Value: ""},
+					{Key: "notify_id", Value: notifyID},
+				}, nil, nil)
+				mockServices.MongodbOperator.On("Get", mock.Anything, mongodb.ChaosExperimentRunsCollection, runLookupQuery).Return(run, nil).Once()
+				stopQuery := append(append(bson.D{}, experimentQuery...), bson.E{Key: "notify_id", Value: notifyID})
+				mockServices.ChaosExperimentRunService.On("ProcessExperimentRunStop", mock.Anything, stopQuery, "", &notifyID, mock.Anything, "test", projectID, mock.Anything).Return(nil).Once()
+			},
+		},
+		{
+			name: "failure: no run with this notify ID in the project",
+			given: func(mockServices *MockServices) {
+				noRun := mongo.NewSingleResultFromDocument(bson.D{}, mongo.ErrNoDocuments, nil)
+				mockServices.MongodbOperator.On("Get", mock.Anything, mongodb.ChaosExperimentRunsCollection, runLookupQuery).Return(noRun, nil).Once()
+			},
+			wantErr: true,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mockServices := NewMockServices()
+			experiment := mongo.NewSingleResultFromDocument(bson.D{{Key: "experiment_id", Value: experimentID}}, nil, nil)
+			mockServices.MongodbOperator.On("Get", mock.Anything, mongodb.ChaosExperimentCollection, experimentQuery).Return(experiment, nil).Once()
+			tc.given(mockServices)
+
+			got, err := mockServices.ChaosExperimentHandler.StopExperimentRuns(ctx, projectID, experimentID, nil, &notifyID, store.NewStore(), "test")
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("ChaosExperimentHandler.StopExperimentRuns() error = %v, wantErr %v", err, tc.wantErr)
+			}
+			if got == tc.wantErr {
+				t.Errorf("ChaosExperimentHandler.StopExperimentRuns() = %v, want %v", got, !tc.wantErr)
+			}
+			assertExpectations(mockServices, t)
+		})
+	}
+}
+
 func TestChaosExperimentHandler_GetExperimentStats(t *testing.T) {
 
 	ctx := context.Background()

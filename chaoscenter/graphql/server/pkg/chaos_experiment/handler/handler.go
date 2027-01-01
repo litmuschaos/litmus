@@ -1576,7 +1576,17 @@ func (c *ChaosExperimentHandler) StopExperimentRuns(ctx context.Context, project
 	} else if experimentRunID != nil && *experimentRunID != "" {
 		runsToStop = append(runsToStop, dbChaosExperimentRun.ChaosExperimentRun{ExperimentRunID: *experimentRunID})
 	} else if notifyID != nil {
-		runsToStop = append(runsToStop, dbChaosExperimentRun.ChaosExperimentRun{NotifyID: notifyID})
+		// the agent only knows the run by its experiment run ID, which stays empty until the agent has reported the run
+		expRun, err := c.chaosExperimentRunOperator.GetExperimentRun(bson.D{
+			{"experiment_id", experimentID},
+			{"project_id", projectID},
+			{"notify_id", *notifyID},
+			{"is_removed", false},
+		})
+		if err != nil {
+			return false, err
+		}
+		runsToStop = append(runsToStop, expRun)
 	}
 
 	for _, run := range runsToStop {
