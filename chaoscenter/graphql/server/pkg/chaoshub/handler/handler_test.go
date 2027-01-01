@@ -3,6 +3,9 @@ package handler_test
 import (
 	"io"
 	"os"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -173,7 +176,20 @@ func TestDownloadRemoteHub(t *testing.T) {
 	}
 }
 
-// TestSyncRemoteRepo is used to test the SyncRemoteRepo function
+func TestDownloadRemoteHubRejectsOversizedBodyWithoutContentLength(t *testing.T) {
+	utils.Config.RemoteHubMaxSize = "4"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.(http.Flusher).Flush()
+		_, _ = w.Write([]byte(strings.Repeat("a", 5)))
+	}))
+	defer server.Close()
+
+	projectID := uuid.New().String()
+	t.Cleanup(func() { _ = os.RemoveAll("/tmp/version/" + projectID) })
+	err := handler.DownloadRemoteHub(model.CreateRemoteChaosHub{Name: uuid.New().String(), RepoURL: server.URL}, projectID)
+	assert.Error(t, err)
+}
+
 func TestSyncRemoteRepo(t *testing.T) {
 	// given
 	utils.Config.RemoteHubMaxSize = "1000000000"
