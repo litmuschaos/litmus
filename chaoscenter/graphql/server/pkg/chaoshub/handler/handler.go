@@ -208,6 +208,11 @@ func DownloadRemoteHub(hubDetails model.CreateRemoteChaosHub, projectID string) 
 		return err
 	}
 
+	if written > int64(maxSize) {
+		_ = os.Remove(hubPath)
+		return fmt.Errorf("err: File size exceeded the threshold %d", written)
+	}
+
 	//unzip the ChaosHub to the default hub directory
 	err = UnzipRemoteHub(hubPath, projectID)
 	if err != nil {
