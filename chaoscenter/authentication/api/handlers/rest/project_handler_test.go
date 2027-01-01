@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func TestGetUserWithProject(t *testing.T) {
@@ -309,6 +310,24 @@ func TestGetProject(t *testing.T) {
 		rest.GetProject(service)(ctx)
 
 		assert.Equal(t, 200, w.Code)
+	})
+
+	t.Run("Project does not exist", func(t *testing.T) {
+		projectID := "missing-project"
+		w := httptest.NewRecorder()
+		ctx := GetTestGinContext(w)
+		ctx.Params = gin.Params{
+			{Key: "project_id", Value: projectID},
+		}
+		ctx.Set("uid", "testUserID")
+		ctx.Set("role", string(entities.RoleAdmin))
+		service := new(mocks.MockedApplicationService)
+		service.On("GetProjectByProjectID", projectID).Return((*entities.Project)(nil), mongo.ErrNoDocuments)
+
+		rest.GetProject(service)(ctx)
+
+		assert.Equal(t, utils.ErrorStatusCodes[utils.ErrProjectNotFound], w.Code)
+		assert.Contains(t, w.Body.String(), utils.ErrProjectNotFound.Error())
 	})
 
 }

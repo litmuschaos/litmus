@@ -93,6 +93,7 @@ func GetUserWithProject(service services.ApplicationService) gin.HandlerFunc {
 //	@Accept			json
 //	@Produce		json
 //	@Failure		401	{object}	response.ErrUnauthorized
+//	@Failure		400	{object}	response.ErrProjectNotFound
 //	@Failure		500	{object}	response.ErrServerError
 //	@Success		200	{object}	response.Project{}
 //	@Router			/get_project/:project_id [get]
@@ -117,6 +118,10 @@ func GetProject(service services.ApplicationService) gin.HandlerFunc {
 		project, err := service.GetProjectByProjectID(projectID)
 		if err != nil {
 			log.Error(err)
+			if errors.Is(err, mongo.ErrNoDocuments) {
+				c.JSON(utils.ErrorStatusCodes[utils.ErrProjectNotFound], presenter.CreateErrorResponse(utils.ErrProjectNotFound))
+				return
+			}
 			c.JSON(utils.ErrorStatusCodes[utils.ErrServerError], presenter.CreateErrorResponse(utils.ErrServerError))
 			return
 		}
