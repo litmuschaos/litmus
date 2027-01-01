@@ -313,13 +313,40 @@ func (in *infraService) DeleteInfra(ctx context.Context, projectID string, infra
 }
 
 // GetInfra returns details of the requested infra
-func (in *infraService) GetInfra(ctx context.Context, projectID string, infraID string) (*model.Infra, error) {
-
-	tkn := ctx.Value(authorization.AuthKey).(string)
-	username, err := authorization.GetUsername(tkn)
-	if err != nil {
-		return nil, err
+func infraDetailsToModel(infra dbChaosInfra.ChaosInfraDetails) *model.Infra {
+	description := infra.Description
+	return &model.Infra{
+		ProjectID:        infra.ProjectID,
+		InfraID:          infra.InfraID,
+		Name:             infra.Name,
+		EnvironmentID:    infra.EnvironmentID,
+		Description:      &description,
+		PlatformName:     infra.PlatformName,
+		IsActive:         infra.IsActive,
+		IsInfraConfirmed: infra.IsInfraConfirmed,
+		UpdatedAt:        strconv.FormatInt(infra.UpdatedAt, 10),
+		CreatedAt:        strconv.FormatInt(infra.CreatedAt, 10),
+		Token:            infra.Token,
+		InfraNamespace:   infra.InfraNamespace,
+		ServiceAccount:   infra.ServiceAccount,
+		InfraScope:       infra.InfraScope,
+		StartTime:        infra.StartTime,
+		Version:          infra.Version,
+		Tags:             infra.Tags,
+		CreatedBy: &model.UserDetails{
+			UserID:   infra.CreatedBy.UserID,
+			Username: infra.CreatedBy.Username,
+			Email:    infra.CreatedBy.Email,
+		},
+		UpdatedBy: &model.UserDetails{
+			UserID:   infra.UpdatedBy.UserID,
+			Username: infra.UpdatedBy.Username,
+			Email:    infra.UpdatedBy.Email,
+		},
 	}
+}
+
+func (in *infraService) GetInfra(ctx context.Context, projectID string, infraID string) (*model.Infra, error) {
 
 	var pipeline mongo.Pipeline
 
@@ -394,30 +421,7 @@ func (in *infraService) GetInfra(ctx context.Context, projectID string, infraID 
 	}
 
 	for _, infra := range infraDetails {
-		description := infra.Description
-
-		infraResponse = &model.Infra{
-			InfraID:          infra.InfraID,
-			Name:             infra.Name,
-			EnvironmentID:    infra.EnvironmentID,
-			Description:      &description,
-			PlatformName:     infra.PlatformName,
-			IsActive:         infra.IsActive,
-			IsInfraConfirmed: infra.IsInfraConfirmed,
-			UpdatedAt:        strconv.FormatInt(infra.UpdatedAt, 10),
-			CreatedAt:        strconv.FormatInt(infra.CreatedAt, 10),
-			Token:            infra.Token,
-			InfraNamespace:   infra.InfraNamespace,
-			ServiceAccount:   infra.ServiceAccount,
-			InfraScope:       infra.InfraScope,
-			StartTime:        infra.StartTime,
-			Version:          infra.Version,
-			Tags:             infra.Tags,
-			CreatedBy:        &model.UserDetails{Username: username},
-			UpdatedBy: &model.UserDetails{
-				Username: username,
-			},
-		}
+		infraResponse = infraDetailsToModel(infra)
 		if len(infra.ExperimentDetails) > 0 {
 			lastRun := strconv.FormatInt(infra.ExperimentDetails[0].LastRunTimestamp, 10)
 			infraResponse.NoOfExperimentRuns = &infra.ExperimentDetails[0].TotalRuns
