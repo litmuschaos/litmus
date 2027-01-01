@@ -237,6 +237,7 @@ func (c *chaosExperimentService) ProcessExperimentUpdate(workflow *model.ChaosEx
 	query := bson.D{
 		{"experiment_id", workflow.ExperimentID},
 		{"project_id", projectID},
+		{"is_removed", false},
 	}
 
 	update := bson.D{
@@ -263,6 +264,7 @@ func (c *chaosExperimentService) ProcessExperimentUpdate(workflow *model.ChaosEx
 		query = bson.D{
 			{"experiment_id", workflow.ExperimentID},
 			{"project_id", projectID},
+			{"is_removed", false},
 			{"revision.revision_id", revisionID},
 		}
 		update = bson.D{
@@ -277,9 +279,12 @@ func (c *chaosExperimentService) ProcessExperimentUpdate(workflow *model.ChaosEx
 		}
 	}
 
-	err := c.chaosExperimentOperator.UpdateChaosExperiment(context.Background(), query, update)
+	result, err := c.chaosExperimentOperator.UpdateChaosExperiment(context.Background(), query, update)
 	if err != nil {
 		return err
+	}
+	if result.MatchedCount == 0 {
+		return errors.New("experiment not found")
 	}
 
 	err = json.Unmarshal([]byte(workflow.ExperimentManifest), &workflowObj)
@@ -322,7 +327,7 @@ func (c *chaosExperimentService) ProcessExperimentDelete(query bson.D, workflow 
 				{"updated_at", time.Now().UnixMilli()},
 			}},
 		}
-		err = c.chaosExperimentOperator.UpdateChaosExperiment(sessionContext, query, update)
+		_, err = c.chaosExperimentOperator.UpdateChaosExperiment(sessionContext, query, update)
 		if err != nil {
 			return err
 		}

@@ -781,7 +781,7 @@ func (c *ChaosExperimentRunHandler) RunChaosWorkFlow(ctx context.Context, projec
 			},
 		},
 	}
-	err = c.chaosExperimentOperator.UpdateChaosExperiment(context.Background(), filter, update)
+	_, err = c.chaosExperimentOperator.UpdateChaosExperiment(context.Background(), filter, update)
 	if err != nil {
 		logrus.Error("Failed to update updated_at")
 		return nil, err
@@ -868,7 +868,7 @@ func (c *ChaosExperimentRunHandler) RunChaosWorkFlow(ctx context.Context, projec
 			},
 		}
 
-		err = c.chaosExperimentOperator.UpdateChaosExperiment(sessionContext, filter, update)
+		_, err = c.chaosExperimentOperator.UpdateChaosExperiment(sessionContext, filter, update)
 		if err != nil {
 			logrus.Error("Failed to update experiment collection")
 			return err
@@ -1265,7 +1265,7 @@ func (c *ChaosExperimentRunHandler) ChaosExperimentRunEvent(event model.Experime
 				},
 			}
 
-			err = c.chaosExperimentOperator.UpdateChaosExperiment(sessionContext, filter, update)
+			_, err = c.chaosExperimentOperator.UpdateChaosExperiment(sessionContext, filter, update)
 			if err != nil {
 				logrus.WithError(err).Error("Failed to update experiment collection")
 				return err
@@ -1300,7 +1300,7 @@ func (c *ChaosExperimentRunHandler) ChaosExperimentRunEvent(event model.Experime
 				},
 			}
 
-			err = c.chaosExperimentOperator.UpdateChaosExperiment(sessionContext, filter, update)
+			_, err = c.chaosExperimentOperator.UpdateChaosExperiment(sessionContext, filter, update)
 			if err != nil {
 				logrus.WithError(err).Error("Failed to update experiment collection")
 				return err

@@ -205,7 +205,7 @@ func FuzzUpdateChaosExperiment(f *testing.F) {
 		}
 		mongodbMockOperator.On("Update", mock.Anything, mongodb.ChaosExperimentCollection, mock.Anything, mock.Anything, mock.Anything).Return(updateResult, opErr).Once()
 
-		err = chaosExperimentOperator.UpdateChaosExperiment(context.Background(), targetStruct.query, targetStruct.update)
+		_, err = chaosExperimentOperator.UpdateChaosExperiment(context.Background(), targetStruct.query, targetStruct.update)
 		if (err != nil) != shouldErr {
 			t.Errorf("UpdateChaosExperiment() error = %v, shouldErr %v", err, shouldErr)
 		}

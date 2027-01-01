@@ -1046,7 +1046,7 @@ func (c *ChaosExperimentHandler) DisableCronExperiment(username string, experime
 	}
 
 	var (
-		revisionID string
+		revisionID = experiment.Revision[len(experiment.Revision)-1].RevisionID
 		weightages []*model.WeightagesInput
 	)
 
@@ -1058,7 +1058,6 @@ func (c *ChaosExperimentHandler) DisableCronExperiment(username string, experime
 				Weightage: v.Weightage,
 			})
 		}
-		revisionID = experiment.Revision[len(experiment.Revision)-1].RevisionID
 	}
 
 	err = c.chaosExperimentService.ProcessExperimentUpdate(&model.ChaosExperimentRequest{

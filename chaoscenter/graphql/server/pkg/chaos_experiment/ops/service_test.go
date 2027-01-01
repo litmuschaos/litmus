@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 
 	dbSchemaProbe "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/database/mongodb/probe"
@@ -500,6 +501,40 @@ func Test_chaosExperimentService_ProcessExperimentUpdate(t *testing.T) {
 			if err := chaosExperimentRunTestService.ProcessExperimentUpdate(tc.args.workflow, username, &wfType, revisionID, tc.args.updateRevision, projectID, store); (err != nil) != tc.wantErr {
 				t.Errorf("chaosExperimentService.ProcessExperimentUpdate() error = %v, wantErr %v", err, tc.wantErr)
 			}
+		})
+	}
+}
+
+func Test_chaosExperimentService_ProcessExperimentUpdate_NotFound(t *testing.T) {
+	experimentID := uuid.NewString()
+	infraID := uuid.NewString()
+	wfType := dbChaosExperiment.NonCronExperiment
+	excludesRemoved := mock.MatchedBy(func(query bson.D) bool {
+		return slices.Contains(query, bson.E{Key: "is_removed", Value: false})
+	})
+
+	for name, updateRevision := range map[string]bool{"new revision": false, "existing revision": true} {
+		t.Run(name, func(t *testing.T) {
+			mongoOperator := new(dbMocks.MongoOperator)
+			mongoOperator.On("Update", mock.Anything, mongodb.ChaosExperimentCollection, excludesRemoved, mock.Anything, mock.Anything).Return(&mongo.UpdateResult{MatchedCount: 0}, nil).Once()
+			service := NewChaosExperimentService(dbChaosExperiment.NewChaosExperimentOperator(mongoOperator), infraOperator, chaosExperimentRunOperator, probeService)
+
+			stateData := store.NewStore()
+			agent := make(chan *model.InfraActionResponse, 1)
+			stateData.ConnectedInfra[infraID] = agent
+
+			err := service.ProcessExperimentUpdate(&model.ChaosExperimentRequest{
+				ExperimentID:       &experimentID,
+				InfraID:            infraID,
+				ExperimentManifest: "{\"kind\": \"Workflow\", \"apiVersion\": \"argoproj.io/v1alpha1\", \"metadata\": {\"name\": \"some-name\"}}",
+			}, "test", &wfType, uuid.NewString(), updateRevision, uuid.NewString(), stateData)
+			if err == nil {
+				t.Error("chaosExperimentService.ProcessExperimentUpdate() returned no error for a missing experiment")
+			}
+			if len(agent) != 0 {
+				t.Error("chaosExperimentService.ProcessExperimentUpdate() sent the manifest of a missing experiment to the agent")
+			}
+			mongoOperator.AssertExpectations(t)
 		})
 	}
 }

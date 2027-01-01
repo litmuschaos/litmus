@@ -166,7 +166,7 @@ func FuzzUpdateExperimentRunWithQuery(f *testing.F) {
 			mock.Anything,
 		).Return(&mongo.UpdateResult{}, nil).Once()
 
-		err = mockServices.ChaosExperimentRunOperator.UpdateExperimentRunWithQuery(
+		_, err = mockServices.ChaosExperimentRunOperator.UpdateExperimentRunWithQuery(
 			context.Background(),
 			targetStruct.Query,
 			targetStruct.Update,
